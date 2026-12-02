@@ -72,7 +72,7 @@ const PANEL_GROUPS: { label: string; panels: PanelConfig[] }[] = [
     panels: [
       { id: 'agents', label: 'AI 에이전트', description: '이 PC에 설치되어 토론과 리뷰에 쓸 수 있는 AI입니다.', icon: CpuChipIcon },
       { id: 'install', label: 'AI 설치', description: '아직 이 PC에 없는 AI를 설치합니다.', icon: ArrowDownTrayIcon },
-      { id: 'usage', label: '사용량', description: '최근 7일 동안 이 PC에서 Grusoop이 AI를 부른 기록입니다. 실제 남은 한도는 각 서비스의 계정 화면에서 확인하세요.', icon: ChartBarIcon },
+      { id: 'usage', label: '사용량', description: '최근 7일 동안 이 PC에서 배곧회의실이 AI를 부른 기록입니다. 실제 남은 한도는 각 서비스의 계정 화면에서 확인하세요.', icon: ChartBarIcon },
       { id: 'chat', label: '작업실', description: '에이전트를 여는 기본 방식과, Claude·Codex가 문서를 만드는 작업 폴더의 위치입니다.', icon: CommandLineIcon },
     ],
   },
@@ -456,7 +456,7 @@ function ViewPreview({ view }: { view: AgentView }) {
   return (
     <div className="view-preview term" aria-hidden="true">
       <div className="vp-term-title">Claude Code</div>
-      <div className="vp-term-dim">Opus · ~/Grusoop/작업</div>
+      <div className="vp-term-dim">Opus · ~/배곧회의실/작업</div>
       <div>&gt; 기획서 초안 만들어 줘</div>
       <div>
         <span className="vp-term-dot">●</span> Write(기획서.md)
@@ -638,7 +638,7 @@ function UsagePanel() {
           <SegmentedControlItem value="month" label="최근 30일" />
         </SegmentedControl>
         <Text type="supporting" color="secondary">
-          그루숲에서 부른 것만 셉니다. 터미널에서 직접 쓴 사용량은 빠집니다.
+          배곧회의실에서 부른 것만 셉니다. 터미널에서 직접 쓴 사용량은 빠집니다.
         </Text>
       </HStack>
       {rows.length ? (
@@ -1005,7 +1005,7 @@ function AppPanel() {
 
       {update && (
         <SettingsCard title="업데이트">
-          <SettingsRow title={`Grusoop ${update.current}`} icon={ArrowPathIcon} description={update.text} control={update.action} />
+          <SettingsRow title={`배곧회의실 ${update.current}`} icon={ArrowPathIcon} description={update.text} control={update.action} />
         </SettingsCard>
       )}
 
@@ -1016,7 +1016,7 @@ function AppPanel() {
 
       <SettingsCard title="데이터">
         <SettingsRow title="기록 저장 위치" icon={FolderIcon} description="토론·리뷰 기록, 첨부 이미지, 사용량, 연동 토큰은 이 PC에만 저장됩니다." control={<span className="mono settings-path">~/.ai-council</span>} />
-        <SettingsRow title="AI에 보내는 내용" icon={SparklesIcon} description="토론 주제, 참고자료, 리뷰할 문서는 이 PC에 로그인된 AI 프로그램이 각 AI 회사로 직접 보냅니다. Grusoop 서버를 거치지 않습니다." />
+        <SettingsRow title="AI에 보내는 내용" icon={SparklesIcon} description="토론 주제, 참고자료, 리뷰할 문서는 이 PC에 로그인된 AI 프로그램이 각 AI 회사로 직접 보냅니다. 배곧회의실 서버를 거치지 않습니다." />
       </SettingsCard>
     </VStack>
   );

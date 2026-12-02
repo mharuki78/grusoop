@@ -53,11 +53,11 @@ export function Onboarding({ onClose }: { onClose: () => void }) {
                 {step === 'agents' ? '1 / 2' : '2 / 2'}
               </Text>
               <Heading level={3} id={titleId}>
-                {step === 'agents' ? 'Grusoop에서 쓸 AI를 준비하세요' : '메인 AI를 고르세요'}
+                {step === 'agents' ? '배곧회의실에서 쓸 AI를 준비하세요' : '메인 AI를 고르세요'}
               </Heading>
               <Text color="secondary">
                 {step === 'agents'
-                  ? 'Grusoop은 이 PC에 설치된 AI(CLI)로 토론·리뷰·채팅을 합니다. 하나 이상 설치하고 로그인한 뒤 연결 테스트를 해 보세요.'
+                  ? '배곧회의실은 이 PC에 설치된 AI(CLI)로 토론·리뷰·채팅을 합니다. 하나 이상 설치하고 로그인한 뒤 연결 테스트를 해 보세요.'
                   : '메인 AI는 새 토론의 사회자와 첫 참가자, 리뷰어, 새 채팅의 AI로 먼저 정해집니다. 화면마다 바꿀 수 있고, 설정 > AI 에이전트에서 다시 고를 수 있습니다.'}
               </Text>
             </VStack>

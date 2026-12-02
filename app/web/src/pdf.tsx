@@ -36,7 +36,7 @@ h1, h2, h3 { break-after: avoid; }
 tr, img { break-inside: avoid; }
 </style></head><body>
 <h1 class="pdf-title">${escape(title)}</h1>
-<div class="pdf-meta">Grusoop · ${new Date().toLocaleString('ko-KR')}</div>
+<div class="pdf-meta">배곧회의실 · ${new Date().toLocaleString('ko-KR')}</div>
 ${body}
 </body></html>`;
 }

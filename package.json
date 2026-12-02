@@ -1,0 +1,13 @@
+{
+  "name": "baegot-meeting-room",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "start": "node app/server/src/index.mjs",
+    "build": "npm --prefix app/web run build",
+    "test": "node --test app/server/test/web-origin.test.mjs app/web/test/connection.test.mjs"
+  },
+  "engines": { "node": ">=22.18.0" }
+}

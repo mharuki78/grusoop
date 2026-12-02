@@ -82,7 +82,7 @@ export function ShareDialog({ isOpen, onOpenChange, source }: { isOpen: boolean;
       ) : (
         <VStack gap={4} paddingBlockStart={2}>
           <RadioList label="일반 액세스" value={status.access} onChange={changeAccess} isDisabled={busy}>
-            <RadioListItem value="private" label="나만" description="이 PC의 Grusoop에서만 볼 수 있습니다." />
+            <RadioListItem value="private" label="나만" description="이 PC의 배곧회의실에서만 볼 수 있습니다." />
             <RadioListItem value="link" label="링크가 있는 모든 사용자" description="링크가 있는 사람은 로그인 없이 볼 수 있지만 편집할 수는 없습니다." />
           </RadioList>
           {open && (

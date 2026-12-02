@@ -51,7 +51,7 @@ export function WhatsNew({ onClose, onGo }: { onClose: () => void; onGo: (path: 
         <div className="wn-body">
           <VStack gap={2}>
             <Text type="supporting" color="secondary">
-              Grusoop {WHATS_NEW_VERSION} 새 기능 · {i + 1}/{SLIDES.length}
+              배곧회의실 {WHATS_NEW_VERSION} 새 기능 · {i + 1}/{SLIDES.length}
             </Text>
             <Heading level={4}>{slide.title}</Heading>
             <Text color="secondary">{slide.body}</Text>

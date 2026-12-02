@@ -2,6 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api, type Agent, type AppSettings, type HistoryEntry, type Model, type Notice, type Persona, type Role } from './api';
 import { desktop } from './desktop';
+import { apiUrl } from './connection';
 import { readPref } from './prefs';
 
 interface AppState {
@@ -68,8 +69,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     api.settings().then(setSettings).catch(() => setSettings({ onboarded: true, mainAgent: null, workspaceRoot: null, agentView: 'chat', agentViews: {}, terminalIdleMinutes: 30 }));
-    refreshAgents();
-    api.personas().then(setPersonaState);
+    refreshAgents().catch(() => setDetected([]));
+    api.personas().then(setPersonaState).catch(() => {});
     api.roles().then(setRoleState).catch(() => {});
     refreshHistory();
     // 토론·리뷰를 시작하면 방 화면으로 옮겨 가므로, 화면이 바뀔 때도 목록을 다시 읽는다
@@ -85,7 +86,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
     let unseen = 0;
-    const source = new EventSource('/api/notices');
+    const source = new EventSource(apiUrl('/api/notices'));
     source.onmessage = (msg) => {
       const n = JSON.parse(msg.data) as Notice;
       const [section, id] = routeRef.current;
@@ -99,7 +100,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (!document.hasFocus() && readPref('desktopNotices')) {
         desktop?.setBadge?.(++unseen);
         if ('Notification' in window && Notification.permission === 'granted') {
-          const note = new Notification(n.title ? `Grusoop · ${n.title}` : 'Grusoop', { body: n.body, tag: n.id });
+          const note = new Notification(n.title ? `배곧회의실 · ${n.title}` : '배곧회의실', { body: n.body, tag: n.id });
           note.onclick = () => {
             window.focus();
             desktop?.focus();

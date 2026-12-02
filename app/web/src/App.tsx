@@ -12,6 +12,7 @@ import { SettingsDialog } from './components/SettingsDialog';
 import { Onboarding } from './components/Onboarding';
 import { WhatsNew, WHATS_NEW_VERSION } from './components/WhatsNew';
 import { isPanelId } from './settings';
+import { ConnectionGate } from './components/ConnectionGate';
 
 // 설정(#/settings/영역)은 보던 화면 위에 창으로 뜬다. 뒤에는 마지막으로 보던 화면을 그대로 둔다.
 function Router() {
@@ -72,11 +73,11 @@ function Page({ route }: { route: string[] }) {
 
 export default function App() {
   return (
-    <AppProvider>
+    <ConnectionGate><AppProvider>
       <Router />
       <QuickJump />
       <NoticeStack />
       <DropZone />
-    </AppProvider>
+    </AppProvider></ConnectionGate>
   );
 }

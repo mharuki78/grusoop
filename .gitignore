@@ -9,3 +9,8 @@ dist-ssr/
 .vscode/*
 !.vscode/extensions.json
 .idea
+# Local verification artifacts and deployment metadata
+.vercel/
+.playwright-mcp/
+.task/
+test-results/

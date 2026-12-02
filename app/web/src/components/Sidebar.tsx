@@ -213,7 +213,7 @@ export function Sidebar() {
   if (collapsed) {
     return (
       <nav className="rail" aria-label="주 메뉴">
-        <a className="rail-logo" href="#/" aria-label="Grusoop 홈">
+        <a className="rail-logo" href="#/" aria-label="배곧회의실 홈">
           <Logo />
         </a>
         {NAV.map((n) => (
@@ -256,9 +256,9 @@ export function Sidebar() {
   return (
     <nav className="side" aria-label="주 메뉴">
       <div className="side-head">
-        <a className="side-brand" href="#/" aria-label="Grusoop 홈">
+        <a className="side-brand" href="#/" aria-label="배곧회의실 홈">
           <Logo />
-          <img className="side-wordmark" src="/grusoop-wordmark.svg" alt="" />
+          <span className="side-title">배곧회의실</span>
         </a>
         <button type="button" className="side-icon-btn" onClick={toggle} aria-label="메뉴 접기" title="메뉴 접기">
           <ChevronDoubleLeftIcon width={18} height={18} aria-hidden="true" />
@@ -319,7 +319,7 @@ export function Sidebar() {
   );
 }
 
-// Grusoop 심볼 (design/brand/grusoop-mark.svg와 같은 파일)
+// 배곧회의실 심볼 (design/brand/grusoop-mark.svg와 같은 파일)
 function Logo() {
-  return <img src="/grusoop-mark.svg" width={30} height={30} alt="" />;
+  return <img src="/baegot-mark.svg" width={30} height={30} alt="" />;
 }

@@ -7,6 +7,7 @@ import '@xterm/xterm/css/xterm.css';
 import type { ReactNode } from 'react';
 import { Banner } from '@astryxdesign/core/Banner';
 import { api, modelLabel, type Seat } from '../api';
+import { apiUrl } from '../connection';
 
 type State = { kind: 'starting' } | { kind: 'running' } | { kind: 'exited'; code: number; idle?: boolean } | { kind: 'error'; message: string };
 
@@ -93,7 +94,7 @@ export function TerminalView({
         setInfo(t);
         setState({ kind: 'running' });
         if (existing) api.termResize(t.termId, xterm.cols, xterm.rows).catch(() => {});
-        source = new EventSource(`/api/terms/${t.termId}/stream`);
+        source = new EventSource(apiUrl(`/api/terms/${t.termId}/stream`));
         source.onmessage = (msg) => {
           const e = JSON.parse(msg.data) as { type: 'data'; data: string } | { type: 'exit'; code: number; idle?: boolean };
           if (e.type === 'data') {

@@ -1,4 +1,5 @@
 import express from 'express';
+import { webOriginPolicy } from './web-origin.mjs';
 import { existsSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { detectAgents, installAgent, stopAllAgents, listModels, setAgentAllowed, startLogin, testAgent, usageSummary } from './agents.mjs';
@@ -16,13 +17,11 @@ import { closeStore, deleteHistory, getHistory, restartMarker, saveRestartMarker
 
 const app = express();
 
-// 이 PC의 다른 웹사이트가 로컬 서버를 부르지 못하게, 다른 출처에서 온 요청은 막는다 (앱 화면과 개발용 Vite만 허용)
-app.use((req, res, next) => {
-  const origin = req.headers.origin;
-  if (origin && !/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(origin)) return res.status(403).json({ error: '허용되지 않은 요청입니다.' });
-  next();
-});
+app.use(webOriginPolicy());
 app.use(express.json({ limit: '60mb' }));
+
+// Connection checks never scan AI accounts or load conversation history.
+app.get('/api/health', (_req, res) => res.json({ service: 'baegot-meeting-room', version: 1 }));
 
 const wrap = (fn) => (req, res) =>
   Promise.resolve(fn(req, res)).catch((err) => res.status(400).json({ error: err.message }));
@@ -369,5 +368,5 @@ export function shutdown() {
 // node src/index.mjs 로 직접 실행했을 때
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const port = await startServer(Number(process.env.PORT ?? 8787));
-  console.log(`Grusoop server: http://127.0.0.1:${port}`);
+  console.log(`배곧회의실 로컬 서버: http://127.0.0.1:${port}`);
 }

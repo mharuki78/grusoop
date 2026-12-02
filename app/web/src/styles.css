@@ -110,10 +110,12 @@ button.rail-item {
   text-decoration: none;
 }
 
-.side-brand .side-wordmark {
-  height: 19px;
-  width: auto;
-  margin-top: 3px;
+.side-brand .side-title {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: #18181b;
+  white-space: nowrap;
 }
 
 .side-icon-btn {

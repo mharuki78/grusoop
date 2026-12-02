@@ -1,5 +1,6 @@
 // 로컬 서버(app/server)와 주고받는 데이터 형태와 호출 함수
 import { desktop } from './desktop';
+import { apiUrl } from './connection';
 import type { ShareAccess, ShareSnapshot, ShareStatus } from './share-types';
 
 export type AgentStatus = 'ready' | 'untested' | 'login' | 'error' | 'blocked' | 'not-installed';
@@ -367,7 +368,7 @@ export interface HistoryRecord extends HistoryEntry {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(path, {
+  const res = await fetch(apiUrl(path), {
     ...init,
     headers: { 'Content-Type': 'application/json', ...init?.headers },
   });
@@ -493,7 +494,7 @@ export function saveBlob(blob: Blob, fileName: string) {
 }
 
 async function downloadFrom(path: string, body: unknown, fileName: string) {
-  const res = await fetch(path, {
+  const res = await fetch(apiUrl(path), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -527,7 +528,7 @@ export function downloadReviewCsv(reviewers: Seat[], items: ReviewItem[], fileNa
   saveBlob(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' }), fileName);
 }
 
-export const imageUrl = (sessionId: string, img: ImageRef) => `/api/images/${sessionId}/${img.file}`;
+export const imageUrl = (sessionId: string, img: ImageRef) => apiUrl(`/api/images/${sessionId}/${img.file}`);
 
 export const IMAGE_ACCEPT = '.png,.jpg,.jpeg,.gif,.webp';
 export const isImageFile = (f: File) => /\.(png|jpe?g|gif|webp)$/i.test(f.name);
@@ -548,7 +549,7 @@ export function readFileBase64(file: File): Promise<string> {
 // 서버가 보내는 진행 이벤트를 받는다. 연결이 끊긴 세션이면 onMissing을 부른다.
 // 보던 중에 앱(서버)이 꺼지면, 다시 켜질 때까지 기다렸다가 화면을 새로 불러온다.
 export function subscribe<E>(path: string, onEvent: (e: E) => void, onMissing: () => void) {
-  const source = new EventSource(path);
+  const source = new EventSource(apiUrl(path));
   let received = false;
   let retry: ReturnType<typeof setInterval> | undefined;
   source.onmessage = (msg) => {
@@ -562,7 +563,7 @@ export function subscribe<E>(path: string, onEvent: (e: E) => void, onMissing: (
       return;
     }
     retry = setInterval(() => {
-      fetch(path.replace(/\/stream$/, ''))
+      fetch(apiUrl(path.replace(/\/stream$/, '')))
         .then((res) => res.ok && window.location.reload())
         .catch(() => {});
     }, 3000);

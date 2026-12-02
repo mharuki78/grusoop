@@ -15,7 +15,7 @@ function Frame({ title, crumb, children }: { title: string; crumb?: string; chil
     <div className="shell">
       <div className="main">
         <header className="topbar">
-          <img src="/grusoop-mark.svg" width={26} height={26} alt="Grusoop" />
+          <img src="/baegot-mark.svg" width={26} height={26} alt="배곧회의실" />
           <Text type="large" weight="semibold" maxLines={1} hasTruncateTooltip style={{ minWidth: 0, flex: '0 1 auto' }}>
             {title}
           </Text>
@@ -49,7 +49,7 @@ export function SharedView({ token }: { token: string | null }) {
       })
       .then((r) => {
         setShared(r);
-        document.title = `${r.title} · Grusoop`;
+        document.title = `${r.title} · 배곧회의실`;
       })
       .catch((e) => setError(e instanceof Error ? e.message : String(e)));
   }, [token]);
@@ -104,7 +104,7 @@ export function SharedView({ token }: { token: string | null }) {
           <ReviewItemsBySeverity items={d.items as ReviewItem[]} reviewers={d.reviewers as Seat[]} />
         )}
         <Text type="supporting" color="secondary">
-          여러 AI가 함께 토론하고 리뷰하는 Grusoop으로 만든 기록입니다.
+          여러 AI가 함께 토론하고 리뷰하는 배곧회의실으로 만든 기록입니다.
         </Text>
       </VStack>
     </Frame>

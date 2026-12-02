@@ -1,3 +1,37 @@
+# 배곧회의실
+
+Grusoop 오픈소스를 바탕으로 만든 AI 토론·문서 리뷰 공간입니다. Vercel은 웹 화면을 제공하고 AI 실행과 기록 저장은 연결한 PC의 로컬 서버가 맡습니다. 기존 데스크톱 실행 방식도 유지합니다.
+
+## 웹 화면과 PC 연결
+
+Node.js 22.18 이상과 PowerShell이 필요합니다. 저장소 루트에서 준비합니다.
+
+```powershell
+npm run setup
+.\app\start.ps1 -WebOrigin 'https://baegot-meeting-room.vercel.app'
+```
+
+배포된 웹 화면을 Chrome으로 열고 **로컬 서버 연결**을 누르세요. Chrome이 로컬 네트워크 접근을 요청하면 허용합니다. 기본 서버 주소는 `http://127.0.0.1:8787`입니다. 서버 창은 사용하는 동안 열어 둡니다.
+
+다른 배포 주소를 쓰면 `-WebOrigin`에 브라우저 주소의 출처(HTTPS 도메인만, 끝의 `/`와 경로 제외)를 정확히 입력하세요. 여러 주소는 쉼표로 구분합니다. 서버는 `127.0.0.1`에만 연결하며 임의의 Vercel 사이트는 허용하지 않습니다. macOS/Linux에서는 `BAEGOT_WEB_ORIGINS=https://배포주소 npm start`로 같은 서버를 실행할 수 있습니다.
+
+PC의 AI CLI가 하나 이상 설치되고 로그인되어 있어야 실제 토론·리뷰·채팅을 사용할 수 있습니다. AI 서비스의 기존 계정과 이용 한도가 적용됩니다. Vercel만으로 AI CLI를 실행하지 않습니다. 휴대폰에서 접속하면 PC의 로컬 서버에 연결되지 않습니다.
+
+연결에 실패하면 서버 실행 여부, 포트, `-WebOrigin`, Chrome의 사이트 설정에 있는 로컬 네트워크 권한을 확인하세요. Windows에서 PowerShell 실행 정책이 스크립트를 막으면 정책을 변경하는 대신 현재 PowerShell 창에서 다음처럼 실행할 수 있습니다.
+
+```powershell
+$env:BAEGOT_WEB_ORIGINS = 'https://baegot-meeting-room.vercel.app'
+npm start
+```
+
+Vercel 프로젝트는 저장소 **루트**를 사용합니다. 루트의 `vercel.json`이 `app/web` 설치·빌드와 정적 출력 경로를 설정합니다. 로컬 API 서버는 배포 대상에 포함되지 않습니다.
+
+검증 명령은 `npm test`, `npm run build`입니다. 연결·보안 테스트는 합성 데이터만 사용하며 실제 AI 호출은 수행하지 않습니다. 원본 라이선스와 로고 자산은 보존했습니다.
+
+아래는 기반 프로젝트의 원본 안내입니다.
+
+---
+
 # Grusoop
 
 **여러 AI가 함께 토론하고, 문서를 함께 리뷰합니다.**
