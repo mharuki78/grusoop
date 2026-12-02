@@ -7,7 +7,7 @@
     "setup": "node scripts/setup.mjs",
     "start": "node app/server/src/index.mjs",
     "build": "npm --prefix app/web run build",
-    "test": "node --test app/server/test/web-origin.test.mjs app/web/test/connection.test.mjs"
+    "test": "node --test app/server/test/env.test.mjs app/server/test/web-origin.test.mjs app/web/test/connection.test.mjs"
   },
   "engines": { "node": ">=22.18.0" }
 }
