@@ -2,6 +2,12 @@
 
 Grusoop 오픈소스를 바탕으로 만든 AI 토론·문서 리뷰 공간입니다. Vercel은 웹 화면을 제공하고 AI 실행과 기록 저장은 연결한 PC의 로컬 서버가 맡습니다. 기존 데스크톱 실행 방식도 유지합니다.
 
+## Windows 바탕화면 앱
+
+이 PC에는 **배곧회의실** Windows 앱과 바탕화면 바로가기를 설치합니다. 아이콘을 더블클릭하면 앱 안에서 서버가 자동으로 시작되고 회의실 화면이 바로 열립니다. 별도 터미널, `npm start`, 웹의 로컬 서버 연결 버튼이 필요하지 않습니다. 앱을 종료하면 앱이 실행한 AI 프로세스도 함께 정리합니다.
+
+설치 파일은 `app/desktop/release/BaegotMeetingRoom-1.0.0-Setup.exe`입니다. 다시 만들 때는 `app/desktop`에서 `npm ci` 후 `npm run dist:desktop`을 실행합니다. 앱에는 서버, 웹 화면, Electron 실행 환경과 터미널 모듈을 포함합니다. AI CLI는 PC에 설치하고 해당 AI에 로그인해 사용합니다.
+
 ## 웹 화면과 PC 연결
 
 Node.js 22.18 이상과 PowerShell이 필요합니다. 저장소 루트에서 준비합니다.

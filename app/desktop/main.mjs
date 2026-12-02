@@ -1,4 +1,4 @@
-// Grusoop 데스크톱 앱: 앱 안에서 로컬 서버를 띄우고, 그 화면을 앱 창에 연다.
+// 배곧회의실: 앱 안에서 로컬 서버를 띄우고, 그 화면을 앱 창에 연다.
 // 화면과 서버 코드는 브라우저로 쓰던 것(app/web, app/server)을 그대로 쓴다.
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import { execFile } from 'node:child_process';
@@ -16,6 +16,7 @@ const root = app.isPackaged ? path.join(process.resourcesPath, 'grusoop') : path
 const PREFERRED_PORT = 8787;
 const isMac = process.platform === 'darwin';
 const isWin = process.platform === 'win32';
+if (isWin) app.setAppUserModelId('dev.baegot.meetingroom');
 
 let win = null;
 let baseUrl = '';
@@ -52,6 +53,7 @@ async function fixPath() {
   const common = isWin
     ? [
         path.join(process.env.APPDATA ?? '', 'npm'),
+        path.join(process.env.LOCALAPPDATA ?? '', 'agy', 'bin'),
         path.join(home, '.local', 'bin'),
         path.join(process.env.LOCALAPPDATA ?? '', 'Programs'),
         path.join(home, 'scoop', 'shims'),
@@ -77,6 +79,7 @@ async function startServer() {
 }
 
 function showWindow() {
+  if (!baseUrl) return;
   if (!win) return createWindow();
   if (win.isMinimized()) win.restore();
   win.show();
@@ -92,7 +95,8 @@ function createWindow(restore = null) {
     ...(restore?.bounds ?? {}),
     minWidth: 960,
     minHeight: 640,
-    title: 'Grusoop',
+    title: '배곧회의실',
+    icon: path.join(here, 'build', 'baegot-icon.png'),
     backgroundColor: '#f5f5f5',
     autoHideMenuBar: true,
     show: false,
@@ -152,7 +156,7 @@ if (!app.requestSingleInstanceLock()) {
       const updater = setupUpdater({ getWindow: () => win, server: () => server });
       setupMenu({ getWindow: () => win, showWindow, checkUpdate: updater?.enabled ? () => updater.check(true) : null });
     } catch (err) {
-      dialog.showErrorBox('Grusoop을 시작하지 못했습니다', String(err?.stack ?? err));
+      dialog.showErrorBox('배곧회의실을 시작하지 못했습니다', String(err?.stack ?? err));
       app.quit();
     }
   });

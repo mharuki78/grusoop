@@ -2,11 +2,12 @@
 
 - Updated: 2026-12-02 (Asia/Seoul)
 - Author: Codex
-- Active work: Antigravity CLI detection fix verified in source; current running local server still needs a restart. Actual account/AI verification awaits user approval.
+- Active work: Windows desktop application installed with a working desktop shortcut. Actual AI/account verification remains separate and awaits user approval.
 
 ## User decisions
 
 - Keep the original local AI CLI workflow. Vercel hosts the web UI; the PC runs its local server.
+- Latest user choice: launch from a desktop icon with an embedded server and automatic connection; no repeated manual server/connection steps.
 - GitHub/Vercel account identification and commit author information may be used for this task. Paid operations require separate approval.
 
 ## Current state
@@ -26,7 +27,7 @@
 
 ## Next
 
-To use the app, run npm run setup and .\\app\\start.ps1 from the repository root, then connect from the live URL. Install/login to an AI CLI if needed. Keep the server window open while using the app.
+Use the desktop shortcut 배곧회의실. It starts the embedded server and opens its local window automatically. AI CLI login is still handled by the selected AI provider. The separately hosted web version remains available.
 
 ## Verification limits
 
@@ -43,3 +44,12 @@ New-session automatic loading: unverified.
 - Actual where.exe lookup using the fixed child environment finds agy.exe. No account/login files or AI conversations were accessed.
 - Local server restart and a real subscription test remain pending. The user was asked to approve login-status/error inspection and one generic Google test request; no answer received yet.
 - Evidence: logs/2026-12-02-antigravity-path.md.
+
+## Latest: Windows desktop application
+
+- Built a per-user x64 NSIS installer and installed the application under %LOCALAPPDATA%\\Programs\\BaegotMeetingRoom. Desktop and Start Menu shortcuts are named 배곧회의실.
+- Verified the desktop shortcut resolves to the existing 배곧회의실.exe in that installation directory. Installer exit code: 0.
+- Existing Electron startup now has the fork's name/icon/app ID, starts its own loopback server, opens the app automatically, and keeps single-instance behavior. Original assets/license retained. Antigravity's official Windows CLI directory is included.
+- Production web build and all 7 tests passed. Electron smoke launched with an isolated data directory and blocked AI account discovery before requests reached the server. Native window title 배곧회의실, app shell, local health 200, and absence of the manual connection screen were verified. Packaged Electron/node-pty synthetic terminal test passed (exit 0).
+- Computer Use was stopped by the user's Escape key during visual verification. No further Computer Use input was sent. Existing personal app data and AI accounts were not opened or tested.
+- Local installer: app/desktop/release/BaegotMeetingRoom-1.0.0-Setup.exe. Evidence: logs/2026-12-02-desktop-app.md.

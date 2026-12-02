@@ -1,7 +1,7 @@
 {
-  "name": "grusoop",
-  "productName": "Grusoop",
-  "version": "0.4.2",
+  "name": "baegot-meeting-room",
+  "productName": "배곧회의실",
+  "version": "1.0.0",
   "description": "여러 AI가 함께 토론하고 문서를 리뷰하는 데스크톱 앱",
   "author": "Grusoop",
   "private": true,
@@ -12,6 +12,7 @@
     "prepare-app": "node scripts/prepare.mjs",
     "dist:mac": "node scripts/dist-mac.mjs",
     "dist:win": "npm run prepare-app && electron-builder --win zip --x64 --arm64 -c.directories.output=release/windows --publish never",
+    "dist:desktop": "npm run prepare-app && electron-builder --win nsis --x64 --publish never",
     "dist:mac:unsigned": "npm run prepare-app && electron-builder --mac --arm64 --x64 -c.mac.identity=- -c.mac.notarize=false -c.mac.hardenedRuntime=false -c.directories.output=release/mac --publish never",
     "publish": "node scripts/publish.mjs",
     "dist:store": "node scripts/dist-store.mjs"
@@ -21,8 +22,8 @@
     "electron-builder": "26.18.0"
   },
   "build": {
-    "appId": "com.grusoop.app",
-    "productName": "Grusoop",
+    "appId": "dev.baegot.meetingroom",
+    "productName": "배곧회의실",
     "directories": {
       "output": "release",
       "buildResources": "build"
@@ -30,6 +31,7 @@
     "files": [
       "*.mjs",
       "preload.cjs",
+      "build/baegot-icon.png",
       "package.json"
     ],
     "extraResources": [
@@ -59,6 +61,10 @@
       {
         "from": "../../design/agent-catalog.json",
         "to": "grusoop/design/agent-catalog.json"
+      },
+      {
+        "from": "../../LICENSE",
+        "to": "grusoop/LICENSE"
       }
     ],
     "mac": {
@@ -79,9 +85,19 @@
       "title": "Grusoop ${version}"
     },
     "win": {
-      "target": "zip",
-      "icon": "build/icon.png",
-      "artifactName": "Grusoop-${version}-windows-${arch}.${ext}"
+      "target": "nsis",
+      "icon": "build/baegot-icon.ico",
+      "artifactName": "BaegotMeetingRoom-${version}-windows-${arch}.${ext}"
+    },
+    "nsis": {
+      "artifactName": "BaegotMeetingRoom-${version}-Setup.${ext}",
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "배곧회의실",
+      "runAfterFinish": false,
+      "deleteAppDataOnUninstall": false
     },
     "appx": {
       "applicationId": "Grusoop",

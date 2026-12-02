@@ -2,9 +2,9 @@
 // 메뉴로 화면을 옮길 때는 화면 주소(#/…)를 바꾸고, 사이드바 접기·빠른 이동은 화면에 신호를 보낸다.
 import { app, Menu, shell } from 'electron';
 
-const HOME = 'https://doitlab.dev/products/grusoop/';
+const HOME = 'https://github.com/mharuki78/grusoop';
 const PRIVACY = 'https://grusoop-share.pages.dev/privacy';
-const SUPPORT = 'mailto:swahn@doitlab.dev?subject=' + encodeURIComponent('[Grusoop] 문제 알리기');
+const SUPPORT = 'https://github.com/mharuki78/grusoop/issues';
 
 export function setupMenu({ getWindow, showWindow, checkUpdate }) {
   const isMac = process.platform === 'darwin';
@@ -24,27 +24,27 @@ export function setupMenu({ getWindow, showWindow, checkUpdate }) {
   const signal = (name) => run(`window.dispatchEvent(new Event(${JSON.stringify(name)}))`);
 
   const about = {
-    label: 'Grusoop 정보',
+    label: '배곧회의실 정보',
     click: () => app.showAboutPanel(),
   };
-  app.setAboutPanelOptions({ applicationName: 'Grusoop', applicationVersion: app.getVersion(), copyright: '© Doitlab', website: HOME });
+  app.setAboutPanelOptions({ applicationName: '배곧회의실', applicationVersion: app.getVersion(), copyright: 'Grusoop 기반 · © Doitlab (MIT)', website: HOME });
 
   const template = [
     ...(isMac
       ? [
           {
-            label: 'Grusoop',
+            label: '배곧회의실',
             submenu: [
               about,
               ...(checkUpdate ? [{ label: '업데이트 확인…', click: () => (go('settings/app'), checkUpdate()) }] : []),
               { type: 'separator' },
               { label: '설정…', accelerator: 'Cmd+,', click: () => go('settings/agents') },
               { type: 'separator' },
-              { role: 'hide', label: 'Grusoop 숨기기' },
+              { role: 'hide', label: '배곧회의실 숨기기' },
               { role: 'hideOthers', label: '기타 숨기기' },
               { role: 'unhide', label: '모두 보기' },
               { type: 'separator' },
-              { role: 'quit', label: 'Grusoop 종료' },
+              { role: 'quit', label: '배곧회의실 종료' },
             ],
           },
         ]
@@ -99,7 +99,7 @@ export function setupMenu({ getWindow, showWindow, checkUpdate }) {
       submenu: [
         { label: '사용 안내', click: () => shell.openExternal(HOME) },
         { label: '문제 알리기…', click: () => shell.openExternal(SUPPORT) },
-        { label: '개인정보처리방침', click: () => shell.openExternal(PRIVACY) },
+        { label: '기반 프로젝트 개인정보 안내', click: () => shell.openExternal(PRIVACY) },
         ...(isMac ? [] : [{ type: 'separator' }, about]),
       ],
     },
