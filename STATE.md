@@ -2,7 +2,7 @@
 
 - Updated: 2026-12-02 (Asia/Seoul)
 - Author: Codex
-- Active work: rename fork, enable hosted UI/local server connection, GitHub sync and Vercel deployment.
+- Active work: none. Implementation, GitHub sync and Vercel publication completed.
 
 ## User decisions
 
@@ -19,13 +19,17 @@
 - Real isolated server health and exact-origin CORS verified. Transparent mark checked on light and dark surfaces.
 - Server dependency audit: 0 vulnerabilities. Web dependency audit: 1 inherited low-severity diff advisory in unused patch-parsing APIs; Windows cross-spawn critical advisory fixed through compatible lockfile update.
 - No real user AI accounts, conversation history or AI generation used in tests.
+- Independent review approved publication and independently reran the four passing tests.
+- Source published to mharuki78/grusoop main: bfa4444e8e718df60e2931c4c7603a2309a5641a.
+- Vercel project: baegot-meeting-room, Node 24; deployment dpl_5KnsDv3FpjdTJc2ByjZ8TKCE2ZYi reached READY.
+- Live URL: https://baegot-meeting-room.vercel.app/ . Chrome checked the public deployment on desktop/mobile. The real HTTPS page connected to isolated loopback /api/health (200, exact CORS origin) after local-network permission; subsequent application data remained synthetic. Connect and disconnect worked.
 
 ## Next
 
-Complete independent review, sync verified files, then link and verify Vercel deployment. Record actual URLs and commit evidence after execution.
+To use the app, run npm run setup and .\\app\\start.ps1 from the repository root, then connect from the live URL. Install/login to an AI CLI if needed. Keep the server window open while using the app.
 
 ## Verification limits
 
-Real AI generation and native terminal sessions have not been run. Public HTTPS-to-loopback permission will be checked on the deployed page using synthetic responses. No project Figma source file was provided, so the existing coded Astryx design and original assets remain the design authority.
+Real AI generation and native terminal sessions have not been run. No project Figma source file was provided, so the existing coded Astryx design and original assets remain the design authority. The preview/prod label was omitted in the deployment API request, and Vercel selected production for main; the observed live deployment is production.
 
 New-session automatic loading: unverified.
