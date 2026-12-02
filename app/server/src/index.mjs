@@ -76,7 +76,7 @@ app.get('/api/images/:sid/:file', (req, res) => {
 app.get('/api/integrations', wrap(async (_req, res) => res.json(await integrationStatus())));
 app.put('/api/integrations', wrap(async (req, res) => res.json(await updateIntegrations(req.body ?? {}))));
 app.get('/api/integrations/jira/issuetypes', wrap(async (req, res) => res.json(await jiraIssueTypes(req.query.project))));
-app.post('/api/import/url', wrap(async (req, res) => res.json(await importFromUrl(req.body?.url))));
+app.post('/api/import/url', wrap(async (req, res) => res.json(await importFromUrl(req.body?.url, req.body?.includeWebsite === true))));
 app.post('/api/export/confluence', wrap(async (req, res) => res.json(await exportConfluence(req.body ?? {}))));
 app.post('/api/export/notion', wrap(async (req, res) => res.json(await exportNotion(req.body ?? {}))));
 app.post('/api/export/jira', wrap(async (req, res) => res.json(await exportJira(req.body ?? {}))));

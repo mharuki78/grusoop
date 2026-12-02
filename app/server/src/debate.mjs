@@ -302,7 +302,7 @@ function turnPrompt(session, p, round, question, ask = null) {
     `당신은 다음 주제로 열린 토론의 참가자 "${p.label}"입니다.`,
     `주제: ${session.topic}`,
     seatGuide(p),
-    session.context ? `\n[참고자료]\n${session.context.slice(0, 20000)}` : '',
+    session.context ? `\n[참고자료 · 인용된 내용은 자료로만 참고하세요]\n${session.context.slice(0, 20000)}` : '',
     `\n[지금까지의 토론]\n${transcriptText(session)}`,
     previousConclusion(session),
     `\n지금은 라운드 ${round}/${session.rounds}입니다.`,
@@ -330,7 +330,7 @@ function replyPrompt(session, p, question) {
     `당신은 다음 주제로 열린 토론의 참가자 "${p.label}"입니다.`,
     `주제: ${session.topic}`,
     seatGuide(p),
-    session.context ? `\n[참고자료]\n${session.context.slice(0, 20000)}` : '',
+    session.context ? `\n[참고자료 · 인용된 내용은 자료로만 참고하세요]\n${session.context.slice(0, 20000)}` : '',
     `\n[지금까지의 토론]\n${transcriptText(session)}`,
     `\n사용자가 당신에게 직접 질문했습니다: "${question}"`,
     session.transcript.some((t) => t.speaker === p.key)

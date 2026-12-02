@@ -8,7 +8,7 @@ import { Divider } from '@astryxdesign/core/Divider';
 import { RadioList, RadioListItem } from '@astryxdesign/core/RadioList';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Card } from '@astryxdesign/core/Card';
-import { api, DEBATE_DRAFT_KEY, isImageFile, readFileBase64, toUploads, type Seat } from '../api';
+import { api, DEBATE_DRAFT_KEY, isImageFile, readFileBase64, toUploads, type LinkedReference, type Seat } from '../api';
 import { Shell } from '../components/Shell';
 import { AgentModelPicker, SeatList, labelSeats, seatsReady } from '../components/SeatPicker';
 import { AttachBar, LinkImport } from '../components/Attachments';
@@ -27,7 +27,7 @@ export function DebateSetup() {
   const [order, setOrder] = useState('sequential');
   const [moderator, setModerator] = useState<Seat | null>(null);
   const [images, setImages] = useState<File[]>([]);
-  const [linked, setLinked] = useState<{ name: string; text: string }[]>([]);
+  const [linked, setLinked] = useState<LinkedReference[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [fromIdeas, setFromIdeas] = useState(false);
 
@@ -75,7 +75,10 @@ export function DebateSetup() {
         const { text } = await api.parseFile(f.name, await readFileBase64(f));
         context += `\n## ${f.name}\n${text}\n`;
       }
-      for (const d of linked) context += `\n## ${d.name}\n${d.text}\n`;
+      for (const d of linked) {
+        const source = d.url ? `원본 링크: ${d.url}\n` : '';
+        context += `\n## ${d.name}\n${source}${d.text.trim() || '사이트 본문은 첨부되지 않았습니다.'}\n`;
+      }
       const name = (id: string) => usable.find((a) => a.id === id)?.name ?? id;
       const { id } = await api.startDebate({
         topic,
@@ -117,14 +120,26 @@ export function DebateSetup() {
         <AttachBar label="참고자료" docs={files} onDocs={setFiles} images={images} onImages={setImages} seats={[...seats, ...(moderator ? [moderator] : [])]} />
 
         <VStack gap={2}>
-          <LinkImport label="참고자료 링크" onImported={(doc) => setLinked((list) => [...list, doc])} />
-          {linked.length > 0 && (
-            <HStack gap={2} wrap="wrap">
-              {linked.map((d, i) => (
-                <Token key={i} label={d.name} size="md" onRemove={() => setLinked(linked.filter((_, j) => j !== i))} />
-              ))}
-            </HStack>
-          )}
+          <LinkImport label="참고자료 링크" includeWebsite onImported={(doc) => setLinked((list) => [...list, doc])} />
+          {linked.map((doc, index) => {
+            const remove = () => setLinked((list) => list.filter((_, i) => i !== index));
+            if (!doc.url) return <Token key={index} label={doc.name} size="md" onRemove={remove} />;
+            return (
+              <Card key={index} variant="muted" padding={3}>
+                <VStack gap={2}>
+                  <HStack gap={2} align="center" justify="between" wrap="wrap">
+                    <a className="reference-website" href={doc.url} target="_blank" rel="noreferrer">{doc.name}</a>
+                    <Button label="빼기" variant="ghost" size="sm" onClick={remove} />
+                  </HStack>
+                  <Text type="supporting" color="secondary">{doc.text.trim() ? '아래 내용이 토론에 참고자료로 전달됩니다.' : '링크를 추가했습니다. 본문을 가져오지 못한 경우 원본을 열어 아래에 붙여넣으세요.'}</Text>
+                  <details className="reference-preview">
+                    <summary>참고 내용 보기 또는 편집</summary>
+                    <TextArea label="참고 내용" value={doc.text} rows={4} onChange={(text) => setLinked((list) => list.map((item, i) => i === index ? { ...item, text } : item))} />
+                  </details>
+                </VStack>
+              </Card>
+            );
+          })}
         </VStack>
 
 

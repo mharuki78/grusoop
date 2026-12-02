@@ -9,12 +9,12 @@ import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { ChatBubbleLeftRightIcon, ChatBubbleOvalLeftEllipsisIcon, DocumentTextIcon, LightBulbIcon } from '@heroicons/react/24/outline';
 import { Shell } from '../components/Shell';
 import { AgentIcon } from '../components/AgentIcon';
-import { useApp } from '../state';
+import { isListedAgent, useApp } from '../state';
 
 export function Home() {
   const { agents, go } = useApp();
 
-  const connected = (agents ?? []).filter((a) => a.installed && a.runnable);
+  const connected = (agents ?? []).filter((a) => a.installed && a.runnable && isListedAgent(a));
 
   return (
     <Shell title="홈">

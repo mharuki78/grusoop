@@ -9,18 +9,18 @@ import { Icon } from '@astryxdesign/core/Icon';
 import { Spinner } from '@astryxdesign/core/Spinner';
 import { Banner } from '@astryxdesign/core/Banner';
 import { ArrowPathIcon } from '@heroicons/react/24/outline';
-import { useApp, usableAgents } from '../state';
+import { isListedAgent, useApp, usableAgents } from '../state';
 import { ActionRow, AgentRow, InstallRow, MainAgentPicker, SettingsCard } from './SettingsDialog';
 
 // 앱이 바로 설치할 수 있고 개인 계정으로 쓰기 쉬운 AI. OpenCode는 계정 없이 무료 모델로 쓸 수 있다.
-const RECOMMENDED = ['opencode', 'claude', 'codex', 'copilot'];
+const RECOMMENDED = ['opencode', 'claude', 'codex', 'antigravity', 'copilot'];
 
 export function Onboarding({ onClose }: { onClose: () => void }) {
   const { agents, settings, refreshAgents, saveSettings, go } = useApp();
   const titleId = useId();
   const [step, setStep] = useState<'agents' | 'main'>('agents');
   const usable = usableAgents(agents);
-  const installed = (agents ?? []).filter((a) => a.installed);
+  const installed = (agents ?? []).filter((a) => a.installed && isListedAgent(a));
   const recommended = RECOMMENDED.map((id) => agents?.find((a) => a.id === id)).filter((a) => a && !a.installed);
 
   // 2단계에서 고른 메인 AI. '시작하기'를 눌러야 저장한다 ('나중에'로 닫으면 저장하지 않는다)

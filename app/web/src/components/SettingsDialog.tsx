@@ -231,6 +231,7 @@ export function AgentRow({ agent }: { agent: Agent }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const s = STATUS[agent.status];
+  const legacyGemini = agent.id === 'gemini';
 
   async function test() {
     setBusy(true);
@@ -254,7 +255,7 @@ export function AgentRow({ agent }: { agent: Agent }) {
   const unsafe = agent.readonly === 'none';
   const lines = [
     agent.account,
-    agent.note,
+    legacyGemini ? 'Gemini API 키, Vertex AI 또는 기업용 Gemini Code Assist 계정이 필요합니다.' : agent.note,
     !agent.images ? '첨부 이미지는 보지 못하고 글만 봅니다.' : null,
     unsafe ? '이 AI는 파일 수정·명령 실행을 막는 옵션이 공식 문서에 없습니다. 빈 임시 폴더에서 실행하지만 PC의 다른 파일에 접근할 수 있으니, 믿을 수 있을 때만 허용하세요.' : null,
   ]
@@ -262,7 +263,7 @@ export function AgentRow({ agent }: { agent: Agent }) {
     .join(' · ');
   return (
     <SettingsRow
-      title={agent.name}
+      title={legacyGemini ? 'Gemini CLI (구형)' : agent.name}
       titleAccessory={
         <HStack gap={1} align="center">
           <Token label={s.label} size="sm" color={s.color} />
@@ -333,7 +334,8 @@ export function MainAgentPicker({ onPicked }: { onPicked?: (mainAgent: { agentId
 
 function AgentsPanel() {
   const { agents, refreshAgents, saveSettings, go } = useApp();
-  const installed = (agents ?? []).filter((a) => a.installed);
+  const installed = (agents ?? []).filter((a) => a.installed && a.id !== 'gemini');
+  const legacyGemini = agents?.find((a) => a.installed && a.id === 'gemini');
   if (!agents) {
     return (
       <HStack gap={2} align="center">
@@ -368,6 +370,13 @@ function AgentsPanel() {
           />
         </ActionRow>
       </SettingsCard>
+      {legacyGemini && (
+        <details className="settings-legacy-agent">
+          <summary>Gemini CLI (구형) 연결 설정</summary>
+          <Text type="supporting" color="secondary">개인 Google 계정으로 Gemini를 쓰려면 Antigravity를 선택하세요.</Text>
+          <SettingsCard><AgentRow agent={legacyGemini} /></SettingsCard>
+        </details>
+      )}
     </VStack>
   );
 }

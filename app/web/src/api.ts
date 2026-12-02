@@ -5,6 +5,12 @@ import type { ShareAccess, ShareSnapshot, ShareStatus } from './share-types';
 
 export type AgentStatus = 'ready' | 'untested' | 'login' | 'error' | 'blocked' | 'not-installed';
 
+export interface LinkedReference {
+  name: string;
+  text: string;
+  url?: string;
+}
+
 export interface Agent {
   id: string;
   name: string;
@@ -426,7 +432,7 @@ export const api = {
   usage: () => request<Usage[]>('/api/usage'),
   integrations: () => request<IntegrationStatus>('/api/integrations'),
   saveIntegrations: (body: unknown) => request<IntegrationStatus>('/api/integrations', { method: 'PUT', body: JSON.stringify(body) }),
-  importUrl: (url: string) => post<{ name: string; text: string; source: string }>('/api/import/url', { url }),
+  importUrl: (url: string, includeWebsite = false) => post<LinkedReference>('/api/import/url', { url, includeWebsite }),
   exportConfluence: (body: { parentUrl: string; title: string; markdown: string }) => post<{ url: string }>('/api/export/confluence', body),
   exportNotion: (body: { parentUrl: string; title: string; markdown: string }) => post<{ url: string }>('/api/export/notion', body),
   jiraIssueTypes: (project: string) => request<{ id: string; name: string }[]>(`/api/integrations/jira/issuetypes?project=${encodeURIComponent(project)}`),

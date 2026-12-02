@@ -1,4 +1,4 @@
-// 토론·리뷰에 붙이는 자료: 화면 시안 이미지, Confluence·Jira·Notion 링크로 가져오는 문서
+// 토론·리뷰에 붙이는 자료: 이미지, 업무 도구 문서, 공개 참고 사이트
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { Text } from '@astryxdesign/core/Text';
@@ -9,7 +9,7 @@ import { IconButton } from '@astryxdesign/core/IconButton';
 import { PaperClipIcon, PhotoIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { Token } from '@astryxdesign/core/Token';
 import { isMac, usePastedImages } from '../drop';
-import { api, IMAGE_ACCEPT, imageUrl, type ImageRef, type Seat } from '../api';
+import { api, IMAGE_ACCEPT, imageUrl, type ImageRef, type LinkedReference, type Seat } from '../api';
 import { useApp } from '../state';
 
 const MAX_IMAGES = 6;
@@ -31,31 +31,40 @@ export function ImageStrip({ sessionId, images }: { sessionId: string; images: I
   );
 }
 
-// Confluence·Jira·Notion 링크를 넣으면 내용을 글로 가져온다
-export function LinkImport({ onImported, label = '문서 링크' }: { onImported: (doc: { name: string; text: string }) => void; label?: string }) {
+export function LinkImport({ onImported, label = '문서 링크', includeWebsite = false }: {
+  onImported: (doc: LinkedReference) => void;
+  label?: string;
+  includeWebsite?: boolean;
+}) {
   const { go } = useApp();
   const [url, setUrl] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const valid = /^https?:\/\//i.test(url.trim());
 
   async function load() {
+    if (!valid || busy) return;
+    setBusy(true);
     setError(null);
     setNotice(null);
     try {
-      const doc = await api.importUrl(url);
+      const doc = await api.importUrl(url, includeWebsite);
       onImported(doc);
-      setNotice(`'${doc.name}'을(를) 가져왔습니다 · ${doc.text.length.toLocaleString()}자`);
+      if (!doc.url) setNotice(`문서를 가져왔습니다 (${doc.text.length.toLocaleString()}자).`);
       setUrl('');
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
     }
   }
 
   return (
     <VStack gap={2}>
-      <HStack gap={2} align="end">
-        <TextInput label={label} description="Confluence 페이지, Jira 이슈, Notion 페이지" value={url} onChange={setUrl} onEnter={load} placeholder="https://…" width="100%" />
-        <Button label="가져오기" variant="secondary" clickAction={load} isDisabled={!/^https?:\/\//.test(url.trim())} />
+      <HStack className="reference-link-entry" gap={2} align="end">
+        <TextInput label={label} description={includeWebsite ? '공개 웹사이트, Confluence, Jira, Notion' : 'Confluence 페이지, Jira 이슈, Notion 페이지'} value={url} onChange={setUrl} onEnter={load} placeholder="https://…" width="100%" isDisabled={busy} />
+        <Button label="가져오기" variant="secondary" clickAction={load} isDisabled={!valid || busy} isLoading={busy} />
       </HStack>
       {notice && <Text type="supporting" color="secondary">{notice}</Text>}
       {error && (

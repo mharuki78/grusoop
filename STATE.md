@@ -2,7 +2,7 @@
 
 - Updated: 2026-12-02 (Asia/Seoul)
 - Author: Codex
-- Active work: Windows desktop application installed with a working desktop shortcut. Actual AI/account verification remains separate and awaits user approval.
+- Active work: public website references and Gemini CLI display updated for Windows desktop 1.0.1 and the hosted web client. Actual AI/account verification awaits user approval.
 
 ## User decisions
 
@@ -53,3 +53,10 @@ New-session automatic loading: unverified.
 - Production web build and all 7 tests passed. Electron smoke launched with an isolated data directory and blocked AI account discovery before requests reached the server. Native window title 배곧회의실, app shell, local health 200, and absence of the manual connection screen were verified. Packaged Electron/node-pty synthetic terminal test passed (exit 0).
 - Computer Use was stopped by the user's Escape key during visual verification. No further Computer Use input was sent. Existing personal app data and AI accounts were not opened or tested.
 - Local installer: app/desktop/release/BaegotMeetingRoom-1.0.0-Setup.exe. Evidence: logs/2026-12-02-desktop-app.md.
+
+## Latest: public references and Gemini settings
+
+- Debate setup accepts public website links. Readable content is shown in an editable preview and included with its URL in the debate context. If the body is unavailable, the reference retains the link and accepts manually pasted text. The review importer still uses the existing document integrations.
+- Settings place the legacy Gemini CLI under a collapsed disclosure. An unready Gemini CLI is not offered as the main agent. Established working Gemini CLI selections and Antigravity remain available.
+- Eleven automated tests and the production web build passed. Chrome with synthetic data verified editable reference submission, link-only fallback and narrow-screen layout, plus failed and working legacy Gemini states. A live public site returned text and a live Smart Store request returned a link only.
+- Evidence: logs/2026-12-02-public-references.md.

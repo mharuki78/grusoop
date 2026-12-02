@@ -1143,6 +1143,47 @@ button.side-link {
   list-style: none;
 }
 
+.settings-legacy-agent > summary {
+  min-height: 44px;
+  padding: 12px 0;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.settings-legacy-agent[open] > div {
+  margin-top: 8px;
+}
+
+.reference-website {
+  overflow-wrap: anywhere;
+  min-width: 0;
+  font-weight: 600;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.reference-link-entry {
+  flex-wrap: wrap;
+}
+
+.reference-link-entry > :first-child {
+  flex: 1 0 min(100%, 10rem);
+  min-width: 0;
+}
+
+.reference-link-entry > button {
+  flex-shrink: 0;
+  min-width: max-content;
+}
+
+.reference-preview > summary {
+  padding-block: 10px;
+  cursor: pointer;
+  font-size: 14px;
+}
+
 .settings-row {
   display: flex;
   flex-direction: column;

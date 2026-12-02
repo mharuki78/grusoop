@@ -1,6 +1,7 @@
 // 업무 도구 연동: Confluence·Jira(Atlassian), Notion에서 문서를 가져오고 결과를 내보낸다.
 // 토큰은 이 PC의 ~/.ai-council/integrations.json에만 두고, 화면에는 설정 여부만 알려 준다.
 import { getIntegrations, saveIntegrations } from './store.mjs';
+import { importPublicWebsite } from './public-website.mjs';
 
 // 화면에 보여 줄 설정 상태 (토큰은 돌려주지 않는다)
 export async function integrationStatus() {
@@ -96,18 +97,23 @@ async function need(kind) {
 // ---------- 가져오기 ----------
 
 // 링크 종류를 알아내 문서 이름과 본문(글)을 돌려준다
-export async function importFromUrl(raw) {
+export async function importFromUrl(raw, includeWebsite = false) {
   let url;
   try {
     url = new URL(String(raw).trim());
   } catch {
     throw new Error('링크 형식이 아닙니다.');
   }
-  if (/notion\.(so|site)$/.test(url.hostname)) return importNotion(url);
-  const confluenceId = url.pathname.match(/\/pages\/(\d+)/)?.[1] ?? url.searchParams.get('pageId');
-  if (confluenceId) return importConfluence(confluenceId);
-  const issueKey = url.pathname.match(/\/browse\/([A-Z][A-Z0-9_]+-\d+)/)?.[1] ?? url.searchParams.get('selectedIssue');
-  if (issueKey) return importJira(issueKey);
+  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw new Error('올바른 웹 주소를 입력하세요.');
+  if (/(?:^|\.)notion\.(so|site)$/.test(url.hostname)) return importNotion(url);
+  const confluenceId = url.pathname.match(/\/pages\/(\d+)(?=\/|$)/)?.[1] ?? url.searchParams.get('pageId')?.match(/^\d+$/)?.[0];
+  const issueKey = url.pathname.match(/\/browse\/([A-Z][A-Z0-9_]+-\d+)(?=\/|$)/)?.[1] ?? url.searchParams.get('selectedIssue')?.match(/^[A-Z][A-Z0-9_]+-\d+$/)?.[0];
+  if (confluenceId || issueKey) {
+    const atlassian = !includeWebsite || /(?:^|\.)atlassian\.net$/.test(url.hostname)
+      || url.origin === (await getIntegrations()).atlassian?.site;
+    if (atlassian) return confluenceId ? importConfluence(confluenceId) : importJira(issueKey);
+  }
+  if (includeWebsite) return importPublicWebsite(url.href);
   throw new Error('Confluence 페이지, Jira 이슈, Notion 페이지 링크만 가져올 수 있습니다.');
 }
 

@@ -33,10 +33,12 @@ const KIND_LABEL = { debate: '토론', review: '리뷰', chat: '채팅', ideatio
 const COLLAPSED_KEY = 'grusoop.sidebarCollapsed';
 
 function readCollapsed() {
+  const narrow = window.matchMedia('(max-width: 640px)').matches;
   try {
-    return localStorage.getItem(COLLAPSED_KEY) === '1';
+    const saved = localStorage.getItem(COLLAPSED_KEY);
+    return saved === null ? narrow : saved === '1';
   } catch {
-    return false;
+    return narrow;
   }
 }
 

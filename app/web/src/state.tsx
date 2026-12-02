@@ -153,6 +153,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
 }
 
 // 토론·리뷰에 쓸 수 있는 AI (설치됐고 실행 가능한 것)
+export function isListedAgent(agent: Agent) {
+  return agent.id !== 'gemini' || agent.status === 'ready';
+}
+
 export function usableAgents(agents: Agent[] | null) {
-  return (agents ?? []).filter((a) => a.installed && a.runnable && a.status !== 'login');
+  return (agents ?? []).filter((a) => a.installed && a.runnable && a.status !== 'login' && isListedAgent(a));
 }
