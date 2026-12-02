@@ -1,6 +1,6 @@
 // 아이디어 토론: 참가자들이 라운드마다 앞선 발언을 보고 의견을 내고, 사회자가 정리한다
 import { runAgent } from './agents.mjs';
-import { summarizeTitle } from './titles.mjs';
+import { restoreHistoryTitle, titleFromText } from './titles.mjs';
 import { createSession, emit, extractJson, revive, stripFence } from './hub.mjs';
 import { dropLive, getHistory, loadImages, loadLive, restartMarker, saveHistory, saveImages, seatAgents, updateHistoryData, seatGuide } from './store.mjs';
 
@@ -9,6 +9,7 @@ const debates = new Map();
 // 앱이 꺼질 때 진행 중이던 토론은 '중단됨'으로 되살린다. 사용자가 이어서 진행하거나 여기까지 정리할 수 있다.
 for (const saved of await loadLive('debate')) {
   const session = revive(saved);
+  session.title = restoreHistoryTitle({ kind: 'debate', title: session.title, data: session });
   if (session.status === 'done') {
     dropLive(session.id);
     continue;
@@ -124,6 +125,7 @@ export async function startDebate({ topic, context = '', participants, rounds = 
   if (!participants?.length || participants.length < 2) throw new Error('참가자는 2명 이상이어야 합니다.');
   if (order === 'moderated' && !moderator) throw new Error('사회자 진행 방식은 사회자를 정해야 합니다.');
   const session = createSession('debate', {
+    title: titleFromText(topic, '토론'),
     topic: topic.trim(),
     context,
     participants: participants.map((p, i) => ({ ...p, key: `p${i + 1}` })),
@@ -139,7 +141,6 @@ export async function startDebate({ topic, context = '', participants, rounds = 
   session.images = await saveImages(session.id, images);
   debates.set(session.id, session);
   launch(session);
-  autoTitle(session);
   return session;
 }
 
@@ -154,12 +155,6 @@ export function replaceSeat(session, key, seat) {
     Object.assign(p, { agentId: seat.agentId, model: seat.model ?? '', label: seat.label ?? seat.agentId });
   }
   emit(session, { type: 'seat-replaced', key, seat: key === 'moderator' ? session.moderator : session.participants.find((x) => x.key === key) });
-}
-
-// 긴 주제는 사회자 AI가 짧은 기록 제목으로 줄인다 (사용자가 그 사이 이름을 바꿨으면 두지 않는다)
-async function autoTitle(session) {
-  const title = await summarizeTitle(session.moderator ?? session.participants[0], session.topic);
-  if (title && !session.title) renameDebate(session.id, title);
 }
 
 function launch(session) {

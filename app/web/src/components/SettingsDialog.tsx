@@ -72,7 +72,7 @@ const PANEL_GROUPS: { label: string; panels: PanelConfig[] }[] = [
     panels: [
       { id: 'agents', label: 'AI 에이전트', description: '이 PC에 설치되어 토론과 리뷰에 쓸 수 있는 AI입니다.', icon: CpuChipIcon },
       { id: 'install', label: 'AI 설치', description: '아직 이 PC에 없는 AI를 설치합니다.', icon: ArrowDownTrayIcon },
-      { id: 'usage', label: '사용량', description: '최근 7일 동안 이 PC에서 배곧회의실이 AI를 부른 기록입니다. 실제 남은 한도는 각 서비스의 계정 화면에서 확인하세요.', icon: ChartBarIcon },
+      { id: 'usage', label: '사용량', description: '이 PC에서 배곧회의실이 AI를 실행한 기록입니다. 구독 한도와 청구 내역은 각 AI 서비스 계정에서 확인하세요.', icon: ChartBarIcon },
       { id: 'chat', label: '작업실', description: '에이전트를 여는 기본 방식과, Claude·Codex가 문서를 만드는 작업 폴더의 위치입니다.', icon: CommandLineIcon },
     ],
   },
@@ -87,7 +87,7 @@ const PANEL_GROUPS: { label: string; panels: PanelConfig[] }[] = [
   {
     label: '연결',
     panels: [
-      { id: 'integrations', label: '업무 도구 연동', description: 'Confluence·Jira·Notion에서 문서를 가져오고 결과를 내보냅니다. 토큰은 이 PC에만 저장됩니다.', icon: PuzzlePieceIcon },
+      { id: 'integrations', label: '업무 도구 연동', description: 'Notion·Confluence·Jira의 자료를 가져오거나 토론·리뷰 결과를 보내는 선택 기능입니다.', icon: PuzzlePieceIcon },
     ],
   },
   {
@@ -633,48 +633,58 @@ function UsagePanel() {
   const { agents } = useApp();
   const [usage, setUsage] = useState<Usage[] | null>(null);
   const [range, setRange] = useState<'week' | 'month'>('week');
+  const [error, setError] = useState<string | null>(null);
   useEffect(() => {
-    api.usage().then(setUsage).catch(() => setUsage([]));
+    api.usage().then(setUsage).catch((e) => setError(errorText(e)));
   }, []);
   const name = (id: string) => agents?.find((a) => a.id === id)?.name ?? id;
-  const rows = (usage ?? []).filter((u) => u.week > 0 || u.lastLimit || (u.tokensMonth?.calls ?? 0) > 0).sort((a, b) => b.week - a.week);
+  const totals = (u: Usage) => u.ranges?.[range]?.tokens.calls ?? (range === 'week' ? u.week : u.tokensMonth?.calls ?? u.week);
+  const rows = (usage ?? []).filter((u) => totals(u) > 0).sort((a, b) => totals(b) - totals(a));
+  if (error) return <Banner status="error" title="사용량을 불러오지 못했습니다" description={error} />;
   if (!usage) return <Spinner size="sm" />;
   return (
     <VStack gap={5}>
-      <HStack gap={2} align="center">
+      <HStack gap={2} align="center" wrap="wrap">
         <SegmentedControl label="기간" value={range} onChange={(v) => setRange(v as 'week' | 'month')} size="sm">
           <SegmentedControlItem value="week" label="최근 7일" />
           <SegmentedControlItem value="month" label="최근 30일" />
         </SegmentedControl>
         <Text type="supporting" color="secondary">
-          배곧회의실에서 부른 것만 셉니다. 터미널에서 직접 쓴 사용량은 빠집니다.
+          배곧회의실의 실행 시도를 셉니다. 터미널에서 직접 실행한 내역은 여기서 집계하지 않습니다.
         </Text>
       </HStack>
       {rows.length ? (
         rows.map((u) => {
-          const t = range === 'week' ? u.tokensWeek : u.tokensMonth;
+          const selected = u.ranges?.[range];
+          const t = selected?.tokens ?? (range === 'week' ? u.tokensWeek : u.tokensMonth);
+          const totalCalls = totals(u);
+          const failures = selected?.failures ?? (range === 'week' ? u.failures : null);
+          const average = selected?.avgSeconds ?? (range === 'week' ? u.avgSeconds : null);
+          const limit = selected ? selected.lastLimit : u.lastLimit;
           const tiles = t?.counted
             ? [
-                ['입력 토큰', compact(t.input)],
+                ['캐시 외 입력 토큰', compact(t.input)],
                 ['출력 토큰', compact(t.output)],
                 ['캐시 읽기', compact(t.cacheRead)],
                 ['캐시 쓰기', compact(t.cacheWrite)],
-                ['캐시 재사용률', t.input + t.cacheRead ? `${Math.round((t.cacheRead / (t.input + t.cacheRead)) * 100)}%` : '-'],
-                ...(t.cost ? [['예상 API 비용', `$${t.cost.toFixed(2)}`]] : []),
               ]
             : [];
           return (
             <SettingsCard key={u.agentId} title={name(u.agentId)}>
               <SettingsRow
-                title={`호출 ${range === 'week' ? u.week : (t?.calls ?? u.week)}회`}
+                title={`실행 시도 ${totalCalls}회`}
                 icon={<AgentIcon id={u.agentId} name={name(u.agentId)} size={20} />}
-                titleAccessory={u.lastLimit ? <Token label="한도 오류 있음" size="sm" color="orange" /> : undefined}
+                titleAccessory={limit ? <Token label="한도 오류 있음" size="sm" color="orange" /> : undefined}
                 description={
                   <>
-                    오늘 {u.today}회 · 최근 7일 실패 {u.failures}회{u.avgSeconds != null ? ` · 평균 응답 ${u.avgSeconds}초` : ''}
-                    {u.lastLimit && (
+                    {selected && <span className="usage-detail">작업 {selected.work}회 · 연결 테스트 {selected.connection}회</span>}
+                    {(selected?.legacy ?? (selected ? 0 : totalCalls)) > 0 && (
+                      <span className="usage-detail">이전 기록 {selected?.legacy ?? totalCalls}회 · 작업, 연결 테스트, 자동 제목 생성이 합산된 기록입니다.</span>
+                    )}
+                    {failures !== null && <span className="usage-detail">실패 {failures}회{average != null ? ` · 평균 처리 ${average}초` : ''}</span>}
+                    {limit && (
                       <span style={{ display: 'block' }}>
-                        마지막 한도 오류 {new Date(u.lastLimit.at).toLocaleString('ko-KR')} · {u.lastLimit.message}
+                        마지막 한도 오류 {new Date(limit.at).toLocaleString('ko-KR')} · {limit.message}
                       </span>
                     )}
                   </>
@@ -690,12 +700,13 @@ function UsagePanel() {
                   ))}
                 </div>
               ) : (
-                <SettingsRow title="토큰 정보 없음" icon={ChartBarIcon} description="이 AI는 답할 때 토큰 수를 알려 주지 않거나, 아직 토큰을 기록한 호출이 없습니다. (토큰은 0.4.1부터 기록합니다)" />
+                <SettingsRow title="토큰 정보 없음" icon={ChartBarIcon} description="이 기간에 AI가 반환한 토큰 정보가 없습니다." />
               )}
               {t?.cost ? (
-                <Text type="supporting" color="secondary">
-                  예상 비용은 Claude가 알려 준 API 요금 기준입니다. 구독 요금제를 쓰면 실제로 청구되는 금액과 다릅니다.
-                </Text>
+                <details className="usage-cost">
+                  <summary>API 단가 환산값 보기</summary>
+                  <Text type="supporting" color="secondary">${t.cost.toFixed(2)} · Claude CLI가 API 단가로 계산한 참고값입니다. 결제 내역은 Claude 계정에서 확인하세요.</Text>
+                </details>
               ) : null}
             </SettingsCard>
           );
@@ -903,16 +914,19 @@ function IntegrationsPanel() {
   const [atlToken, setAtlToken] = useState('');
   const [notionToken, setNotionToken] = useState('');
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     api.integrations().then((s) => {
       setStatus(s);
       setSite(s.atlassian?.site ?? '');
       setEmail(s.atlassian?.email ?? '');
-    });
+    }).catch((e) => setMessage({ ok: false, text: errorText(e) }));
   }, []);
 
   async function save(body: unknown, label: string) {
+    if (saving) return;
+    setSaving(true);
     setMessage(null);
     try {
       setStatus(await api.saveIntegrations(body));
@@ -921,13 +935,38 @@ function IntegrationsPanel() {
       setMessage({ ok: true, text: label });
     } catch (e) {
       setMessage({ ok: false, text: errorText(e) });
+    } finally {
+      setSaving(false);
     }
   }
 
   const connected = <Token label="연결됨" size="sm" color="green" />;
   return (
     <VStack gap={5}>
-      <SettingsCard title="Confluence · Jira">
+      <SettingsCard title="Notion">
+        <ol className="integration-steps">
+          <li><a href="https://www.notion.so/my-integrations" target="_blank" rel="noreferrer">Notion 개발자 포털</a>에서 사용할 워크스페이스를 고르고 내부 연동을 만드세요. 워크스페이스 소유자 권한이 필요합니다.</li>
+          <li>연동의 설정에서 토큰을 복사해 아래에 붙여넣고 <strong>Notion 연결</strong>을 누르세요.</li>
+          <li>사용할 Notion 페이지에서 <strong>⋯ → 연결 → 연결 추가</strong>로 방금 만든 연동을 선택하세요.</li>
+        </ol>
+        <SettingsRow
+          title="내부 연동 토큰"
+          titleAccessory={status?.notion ? connected : undefined}
+          icon={KeyIcon}
+          description="토큰은 이 PC에 저장됩니다."
+          control={<TextInput label="Notion 내부 연동 토큰" isLabelHidden size="sm" width={CONTROL_WIDTH} type="password" value={notionToken} onChange={setNotionToken} placeholder={status?.notion ? '토큰을 바꿀 때 입력' : 'ntn_…'} />}
+        />
+        <ActionRow>
+          <Button label={status?.notion ? 'Notion 토큰 저장' : 'Notion 연결'} variant="primary" size="sm" isDisabled={saving || !notionToken.trim()} clickAction={() => save({ notion: { token: notionToken } }, 'Notion 토큰을 확인했습니다. 사용할 페이지에 연결을 추가하세요.')} />
+          {status?.notion && <Button label="연결 끊기" variant="ghost" size="sm" isDisabled={saving} clickAction={() => save({ notion: null }, 'Notion 연결을 끊었습니다.')} />}
+        </ActionRow>
+        <p className="integration-help">페이지를 읽으려면 새 토론의 참고자료 링크에 주소를 붙여넣으세요. 결과를 저장하려면 내보내기 메뉴에서 Notion을 선택하세요.</p>
+      </SettingsCard>
+      {message && <Banner status={message.ok ? 'success' : 'error'} title={message.text} isDismissable onDismiss={() => setMessage(null)} />}
+      <details className="settings-disclosure" open={status?.atlassian ? true : undefined}>
+        <summary>Confluence · Jira {status?.atlassian ? '연결됨' : '연결 설정'}</summary>
+        <p className="integration-help">팀에서 Confluence 문서나 Jira 이슈를 관리할 때 쓰세요. 링크를 참고자료로 불러오거나 토론·리뷰 결과를 팀 공간에 남길 수 있습니다.</p>
+        <SettingsCard>
         <SettingsRow
           title="Atlassian 주소"
           titleAccessory={status?.atlassian ? connected : undefined}
@@ -952,29 +991,13 @@ function IntegrationsPanel() {
             label={status?.atlassian ? '저장' : '연결'}
             variant="primary"
             size="sm"
-            isDisabled={!site.trim() || !email.trim() || (!atlToken.trim() && !status?.atlassian)}
+            isDisabled={saving || !site.trim() || !email.trim() || (!atlToken.trim() && !status?.atlassian)}
             clickAction={() => save({ atlassian: { site, email, token: atlToken } }, 'Atlassian에 연결했습니다.')}
           />
-          {status?.atlassian && <Button label="연결 끊기" variant="ghost" size="sm" clickAction={() => save({ atlassian: null }, 'Atlassian 연결을 끊었습니다.')} />}
+          {status?.atlassian && <Button label="연결 끊기" variant="ghost" size="sm" isDisabled={saving} clickAction={() => save({ atlassian: null }, 'Atlassian 연결을 끊었습니다.')} />}
         </ActionRow>
-      </SettingsCard>
-
-      <SettingsCard title="Notion">
-        <SettingsRow
-          title="내부 통합 토큰"
-          titleAccessory={status?.notion ? connected : undefined}
-          icon={KeyIcon}
-          description="notion.so/my-integrations에서 만들고, 쓸 페이지의 연결(Connections)에 그 통합을 추가하세요."
-          control={
-            <TextInput label="Notion 내부 통합 토큰" isLabelHidden size="sm" width={CONTROL_WIDTH} type="password" value={notionToken} onChange={setNotionToken} placeholder={status?.notion ? '바꿀 때만 입력' : 'ntn_…'} />
-          }
-        />
-        <ActionRow>
-          <Button label={status?.notion ? '저장' : '연결'} variant="primary" size="sm" isDisabled={!notionToken.trim()} clickAction={() => save({ notion: { token: notionToken } }, 'Notion에 연결했습니다.')} />
-          {status?.notion && <Button label="연결 끊기" variant="ghost" size="sm" clickAction={() => save({ notion: null }, 'Notion 연결을 끊었습니다.')} />}
-        </ActionRow>
-      </SettingsCard>
-      {message && <Banner status={message.ok ? 'success' : 'error'} title={message.text} isDismissable onDismiss={() => setMessage(null)} />}
+        </SettingsCard>
+      </details>
     </VStack>
   );
 }

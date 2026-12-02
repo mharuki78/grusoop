@@ -2,7 +2,7 @@
 // 수정본은 버전으로 쌓이고, 수정본에 단 코멘트로 다시 고칠 수 있다. 수정 담당을 여럿 고르면 결과를 비교해 고른다.
 import path from 'node:path';
 import { runAgent } from './agents.mjs';
-import { summarizeTitle } from './titles.mjs';
+import { restoreHistoryTitle, titleFromText } from './titles.mjs';
 import { cleanDoc, createSession, emit, extractJson, revive } from './hub.mjs';
 import { dropLive, getHistory, loadImages, loadLive, restartMarker, saveHistory, saveImages, saveSource, seatAgents, seatGuide } from './store.mjs';
 
@@ -16,6 +16,7 @@ const MAX_EDITORS = 3;
 // 리뷰어가 검토하던 중이었으면 '중단됨'으로, 문서를 고치던 중이었으면 그 전 단계로 돌려놓는다.
 for (const saved of await loadLive('review')) {
   const session = revive(saved);
+  session.title = restoreHistoryTitle({ kind: 'review', title: session.title, data: session });
   if (session.status === 'done' && !session.versions?.length) {
     dropLive(session.id);
     continue;
@@ -168,12 +169,11 @@ export async function startReview({ docName, docText, request = '', reviewers, i
   session.images = await saveImages(session.id, images);
   session.source = source?.base64 ? await saveSource(session.id, source) : null;
   session.sourcePath = session.source && typeof sourcePath === 'string' && path.isAbsolute(sourcePath) ? sourcePath : null;
+  if (!source?.base64 && session.docName === '붙여넣은 문서') {
+    session.title = titleFromText(docText, session.docName);
+  }
   reviews.set(session.id, session);
   launch(session);
-  // 붙여넣은 글은 파일 이름이 없어 첫 리뷰어가 내용으로 제목을 짓는다
-  if (!source?.base64 && session.docName === '붙여넣은 문서') {
-    summarizeTitle(session.reviewers[0], docText.slice(0, 4000)).then((t) => t && !session.title && renameReview(session.id, t));
-  }
   return session;
 }
 

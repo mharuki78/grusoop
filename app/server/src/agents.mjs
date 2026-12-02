@@ -565,8 +565,8 @@ export async function listModels(agentId) {
 
 // images: [{ name, mediaType, base64 }] — 화면 시안 등. 이미지를 못 보는 AI에게는 첨부 사실만 알린다.
 // onEvent: 실시간 출력을 받는다 (start, delta, replace, thought, step). signal: 중지하면 CLI를 끝내고 aborted 오류를 던진다.
-export async function runAgent(agentId, model, prompt, { images = [], onEvent, signal } = {}) {
-  return (await invoke(agentId, model, prompt, { images, onEvent, signal })).text;
+export async function runAgent(agentId, model, prompt, { images = [], onEvent, signal, purpose } = {}) {
+  return (await invoke(agentId, model, prompt, { images, onEvent, signal, purpose })).text;
 }
 
 // 쓰기 모드를 지원하는 AI (작업 폴더 안에서만 파일을 만들고 고친다)
@@ -598,11 +598,12 @@ export function runWorkspaceAgent(agentId, model, prompt, { workdir, resume, ima
   return invoke(agentId, model, prompt, { images, onEvent, signal, workdir, resume });
 }
 
-async function invoke(agentId, model, prompt, { images = [], onEvent, signal, workdir, resume }) {
+async function invoke(agentId, model, prompt, { images = [], onEvent, signal, workdir, resume, purpose = 'work' }) {
   const runner = RUNNERS[agentId];
   if (!runner) throw new Error(`${agentId}는 아직 연결을 지원하지 않습니다.`);
   const tmp = await mkdtemp(path.join(os.tmpdir(), 'ai-council-'));
   const started = Date.now();
+  let attempted = false;
   try {
     const attached = runner.images ? await writeImages(tmp, images) : [];
     if (images.length && !runner.images) {
@@ -632,6 +633,7 @@ async function invoke(agentId, model, prompt, { images = [], onEvent, signal, wo
     onEvent?.({ type: 'start', command: showCommand(cmd, tmp, workdir) });
     // 쓰기 모드는 화면이 없어도 출력에서 세션 id를 읽어야 하므로 늘 줄 단위로 읽는다
     const live = onEvent || workdir ? liveOutput(cmd, onEvent ?? (() => {}), (id) => (session = id)) : {};
+    attempted = true;
     const r = await exec(cmd.bin, args, { input, cwd: workdir ?? tmp, env: cmd.env, signal, ...live });
     if (signal?.aborted) {
       const e = new Error('중지했습니다.');
@@ -651,12 +653,12 @@ async function invoke(agentId, model, prompt, { images = [], onEvent, signal, wo
     }
     // 토론·리뷰에서 한 번이라도 답했으면 연결된 것으로 본다
     if (!testResults.get(agentId)?.ok) recordTest(agentId, { ok: true });
-    recordUsage(agentId, { ok: true, ms: Date.now() - started, tokens: tokensOf(r.stdout) });
+    recordUsage(agentId, { purpose, ok: true, ms: Date.now() - started, tokens: tokensOf(r.stdout) });
     return { text, session };
   } catch (err) {
     if (err.aborted) throw err;
     const limited = isLimitError(err.message);
-    recordUsage(agentId, { ok: false, ms: Date.now() - started, limited, error: err.message });
+    if (attempted) recordUsage(agentId, { purpose, ok: false, ms: Date.now() - started, limited, error: err.message });
     if (limited) {
       const e = new Error(`사용량 한도에 걸렸습니다: ${err.message}`);
       e.limited = true;
@@ -774,11 +776,13 @@ function tokensOf(stdout = '') {
 
 const TOKEN_KEYS = ['input', 'output', 'cacheRead', 'cacheWrite', 'cost'];
 
-function recordUsage(agentId, { ok, ms, limited = false, error, tokens = null }) {
+function recordUsage(agentId, { purpose, ok, ms, limited = false, error, tokens = null }) {
   const day = new Date().toISOString().slice(0, 10);
   const a = (usage[agentId] ??= { days: {}, lastLimit: null });
   const d = (a.days[day] ??= { calls: 0, failures: 0, ms: 0 });
   d.calls += 1;
+  const byPurpose = (d.byPurpose ??= {});
+  byPurpose[purpose] = (byPurpose[purpose] ?? 0) + 1;
   d.ms += ms;
   if (tokens) {
     for (const k of TOKEN_KEYS) d[k] = (d[k] ?? 0) + (tokens[k] ?? 0);
@@ -797,24 +801,35 @@ function recordUsage(agentId, { ok, ms, limited = false, error, tokens = null })
   }, 500);
 }
 
-export function usageSummary() {
-  const today = new Date().toISOString().slice(0, 10);
-  const weekAgo = new Date(Date.now() - 6 * 86400000).toISOString().slice(0, 10);
-  return Object.entries(usage).map(([agentId, a]) => {
-    const week = Object.entries(a.days).filter(([k]) => k >= weekAgo).map(([, d]) => d);
-    const sum = (list, key) => list.reduce((n, d) => n + d[key], 0);
-    const weekCalls = sum(week, 'calls');
-    const all = Object.values(a.days);
-    const total = (list) => Object.fromEntries([...TOKEN_KEYS, 'counted', 'calls'].map((k) => [k, list.reduce((n, d) => n + (d[k] ?? 0), 0)]));
+export function usageSummary(entries = usage, now = new Date()) {
+  const today = now.toISOString().slice(0, 10);
+  return Object.entries(entries).map(([agentId, a]) => {
+    const summarize = (days) => {
+      const since = new Date(now.getTime() - (days - 1) * 86400000).toISOString().slice(0, 10);
+      const list = Object.entries(a.days).filter(([date]) => date >= since && date <= today).map(([, d]) => d);
+      const sum = (key) => list.reduce((n, d) => n + (d[key] ?? 0), 0);
+      const tokens = Object.fromEntries([...TOKEN_KEYS, 'counted', 'calls'].map((key) => [key, sum(key)]));
+      const work = list.reduce((n, d) => n + (d.byPurpose?.work ?? 0), 0);
+      const connection = list.reduce((n, d) => n + (d.byPurpose?.connection ?? 0), 0);
+      const limitDay = a.lastLimit?.at?.slice(0, 10);
+      return {
+        tokens, work, connection, legacy: Math.max(0, tokens.calls - work - connection), failures: sum('failures'),
+        avgSeconds: tokens.calls ? Math.round(sum('ms') / tokens.calls / 1000) : null,
+        lastLimit: limitDay && limitDay >= since && limitDay <= today ? a.lastLimit : null,
+      };
+    };
+    const week = summarize(7);
+    const month = summarize(30);
     return {
-      tokensWeek: total(week),
-      tokensMonth: total(all),
       agentId,
+      tokensWeek: week.tokens,
+      tokensMonth: month.tokens,
       today: a.days[today]?.calls ?? 0,
-      week: weekCalls,
-      failures: sum(week, 'failures'),
-      avgSeconds: weekCalls ? Math.round(sum(week, 'ms') / weekCalls / 1000) : null,
-      lastLimit: a.lastLimit,
+      week: week.tokens.calls,
+      failures: week.failures,
+      avgSeconds: week.avgSeconds,
+      lastLimit: week.lastLimit,
+      ranges: { week, month },
     };
   });
 }
@@ -826,7 +841,7 @@ function cleanOutput(s) {
 
 export async function testAgent(agentId, model) {
   try {
-    const text = await runAgent(agentId, model, '연결 테스트입니다. "OK"라고만 답하세요.');
+    const text = await runAgent(agentId, model, '연결 테스트입니다. "OK"라고만 답하세요.', { purpose: 'connection' });
     recordTest(agentId, { ok: true });
     return { ok: true, reply: text.slice(0, 200) };
   } catch (err) {

@@ -222,6 +222,15 @@ export interface Usage {
   lastLimit: { at: string; message: string } | null;
   tokensWeek?: UsageTokens; // 최근 7일
   tokensMonth?: UsageTokens; // 최근 30일
+  ranges?: Record<'week' | 'month', {
+    tokens: UsageTokens;
+    work: number;
+    connection: number;
+    legacy: number;
+    failures: number;
+    avgSeconds: number | null;
+    lastLimit: Usage['lastLimit'];
+  }>;
 }
 
 // CLI가 알려 준 토큰 수와 예상 비용 (counted: 토큰을 알려 준 호출 수)
@@ -278,6 +287,7 @@ export interface ChatMessage {
   role: 'user' | 'assistant' | 'error';
   text: string;
   images?: ImageRef[];
+  documents?: { name: string; truncated: boolean }[];
   seat?: Seat;
   limited?: boolean;
   stopped?: boolean; // 사용자가 중지함 (assistant면 중지 전까지 나온 답)
@@ -331,6 +341,7 @@ export interface AppSettings {
   mainAgent: { agentId: string; model: string } | null;
   workspaceRoot: string | null; // null이면 기본 위치(workspaceDefault)
   workspaceDefault?: string; // 서버가 알려 주는 기본 위치 (저장하지 않는다)
+  chatDocumentAttachments?: boolean;
   agentView: AgentView; // 에이전트 열기 기본 방식
   agentViews: Record<string, AgentView>; // AI별로 다르게 정한 방식
   terminalIdleMinutes: number; // 앱 안 터미널을 이 시간(분) 동안 안 쓰면 끝낸다. 0이면 끄지 않는다
@@ -440,7 +451,7 @@ export const api = {
     post<{ created: { key: string; url: string; summary: string }[] }>('/api/export/jira', body),
   settings: () => request<AppSettings>('/api/settings'),
   saveSettings: (patch: Partial<AppSettings>) => request<AppSettings>('/api/settings', { method: 'PUT', body: JSON.stringify(patch) }),
-  startChat: (body: { seat: Seat; text?: string; images?: ImageUpload[]; workspace?: string; mode?: AgentView }) => post<{ id: string }>('/api/chats', body),
+  startChat: (body: { seat: Seat; text?: string; images?: ImageUpload[]; files?: ImageUpload[]; workspace?: string; mode?: AgentView }) => post<{ id: string }>('/api/chats', body),
   openTerm: (id: string, seat: Seat, cols: number, rows: number) => post<{ termId: string; command: string }>(`/api/chats/${id}/term`, { seat, cols, rows }),
   chatTerm: (id: string) => request<{ term: { termId: string; command: string } | null }>(`/api/chats/${id}/term`),
   termInput: (termId: string, data: string) => post(`/api/terms/${termId}/input`, { data }),
@@ -452,7 +463,7 @@ export const api = {
   openChatTerminal: (id: string, seat: Seat) => post<{ command: string; resumed: boolean }>(`/api/chats/${id}/terminal`, { seat }),
   pickFolder: (prompt: string) => post<{ path: string | null }>('/api/pick-folder', { prompt }),
   chat: (id: string) => request<ChatInfo>(`/api/chats/${id}`),
-  sendChat: (id: string, body: { text: string; images?: ImageUpload[]; seat?: Seat }) => post(`/api/chats/${id}/messages`, body),
+  sendChat: (id: string, body: { text: string; images?: ImageUpload[]; files?: ImageUpload[]; seat?: Seat }) => post(`/api/chats/${id}/messages`, body),
   stopChat: (id: string) => post(`/api/chats/${id}/stop`, {}),
   history: () => request<HistoryEntry[]>('/api/history'),
   historyRecord: (id: string) => request<HistoryRecord>(`/api/history/${id}`),

@@ -17,6 +17,7 @@ import {
   ChatBubbleOvalLeftEllipsisIcon,
   ChevronDownIcon,
   CommandLineIcon,
+  DocumentTextIcon,
   FolderIcon,
   PlusIcon,
   ShieldCheckIcon,
@@ -47,6 +48,7 @@ import { useApp, usableAgents } from '../state';
 import { Shell } from '../components/Shell';
 import { AgentIcon } from '../components/AgentIcon';
 import { AgentModelPicker } from '../components/SeatPicker';
+import { DOC_ACCEPT } from '../components/Attachments';
 import { WorkFolder } from '../components/WorkFolder';
 import { TerminalView } from '../components/TerminalView';
 import { useDroppedFiles, usePastedImages } from '../drop';
@@ -93,6 +95,7 @@ export function Chat({ id }: { id?: string }) {
   const [seat, setSeat] = useState<Seat | null>(null);
   const [text, setText] = useState('');
   const [images, setImages] = useState<File[]>([]);
+  const [docs, setDocs] = useState<File[]>([]);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [missing, setMissing] = useState(false);
@@ -173,10 +176,29 @@ export function Chat({ id }: { id?: string }) {
     if (box && box.scrollHeight - box.scrollTop - box.clientHeight < 200) endRef.current?.scrollIntoView({ block: 'end' });
   }, [liveSize]);
 
-  useDroppedFiles((dropped) => {
-    const imgs = dropped.filter(isImageFile);
-    if (imgs.length) setImages((list) => [...list, ...imgs].slice(0, MAX_IMAGES));
-  });
+  const documentSupport = settings?.chatDocumentAttachments === true;
+
+  function addAttachments(chosen: File[]) {
+    const documents = chosen.filter((file) => DOC_ACCEPT.split(',').some((ext) => file.name.toLowerCase().endsWith(ext)));
+    const imgs = chosen.filter(isImageFile);
+    if (!documentSupport && documents.length) {
+      setError('문서 첨부를 쓰려면 이 PC의 배곧회의실을 최신 버전으로 업데이트하세요.');
+      return;
+    }
+    if (chosen.length !== documents.length + imgs.length) {
+      setError('지원하지 않는 파일입니다. PowerPoint는 .pptx, Excel은 .xlsx로 저장해 첨부하세요.');
+      return;
+    }
+    if (docs.length + documents.length > 4 || documents.some((file) => file.size > 10 * 1024 * 1024 || file.size === 0)) {
+      setError('문서는 한 번에 4개, 파일당 10MB까지 첨부할 수 있습니다.');
+      return;
+    }
+    setError(null);
+    setDocs((list) => [...list, ...documents]);
+    setImages((list) => [...list, ...imgs].slice(0, MAX_IMAGES));
+  }
+
+  useDroppedFiles(addAttachments);
   // 입력창에 이미지를 붙여넣기(⌘V·Ctrl+V)로 첨부한다
   usePastedImages((imgs) => setImages((list) => [...list, ...imgs].slice(0, MAX_IMAGES)));
 
@@ -210,27 +232,34 @@ export function Chat({ id }: { id?: string }) {
     setError(null);
     try {
       const r = await api.startChat({ seat, mode: 'terminal', workspace: workspace ?? undefined });
+      refreshHistory();
       go(`chat/${r.id}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
   }
   const blind = seat && images.length > 0 && agents?.find((a) => a.id === seat.agentId)?.images === false;
+  const canSend = Boolean(text.trim() || docs.length);
 
   async function sendMessage() {
-    if (!seat || !text.trim() || busy) return;
+    if (!seat || !canSend || busy) return;
     setError(null);
     setSending(true);
     try {
-      const uploads = await toUploads(images);
+      if ([...images, ...docs].reduce((size, file) => size + file.size, 0) > 40 * 1024 * 1024) {
+        throw new Error('첨부 파일의 합계가 40MB를 넘습니다. 일부 파일을 빼고 다시 보내세요.');
+      }
+      const [uploads, files] = await Promise.all([toUploads(images), toUploads(docs)]);
       if (id) {
-        await api.sendChat(id, { text, images: uploads, seat });
+        await api.sendChat(id, { text, images: uploads, ...(files.length && { files }), seat });
       } else {
-        const r = await api.startChat({ seat, text, images: uploads, workspace: workspace ?? undefined });
+        const r = await api.startChat({ seat, text, images: uploads, ...(files.length && { files }), workspace: workspace ?? undefined });
+        refreshHistory();
         go(`chat/${r.id}`);
       }
       setText('');
       setImages([]);
+      setDocs([]);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -260,6 +289,18 @@ export function Chat({ id }: { id?: string }) {
   // 입력창: 첨부(+), 파일 쓰기 표시, 둥근 보내기(답을 쓰는 중이면 중지)
   const composer = (
     <div className="ws-composer">
+      {docs.length > 0 && (
+        <div className="ws-docs">
+          {docs.map((file, i) => (
+            <span className="ws-doc" key={`${file.name}-${i}`}>
+              <DocumentTextIcon width={16} height={16} aria-hidden="true" />
+              <span title={file.name}>{file.name}</span>
+              <IconButton label={`${file.name} 빼기`} variant="ghost" size="sm" icon={<XMarkIcon width={12} height={12} />} onClick={() => setDocs((list) => list.filter((_, index) => index !== i))} />
+            </span>
+          ))}
+          <span className="ws-attachment-note">문서에서 읽은 글과 셀 값을 AI에 보냅니다.</span>
+        </div>
+      )}
       {images.length > 0 && (
         <div className="ws-thumbs">
           {images.map((f, i) => (
@@ -286,17 +327,18 @@ export function Chat({ id }: { id?: string }) {
         <input
           ref={fileRef}
           type="file"
-          accept={IMAGE_ACCEPT}
+          accept={documentSupport ? `${IMAGE_ACCEPT},${DOC_ACCEPT}` : IMAGE_ACCEPT}
           multiple
           hidden
           onChange={(e) => {
             const chosen = [...(e.target.files ?? [])];
-            setImages((list) => [...list, ...chosen].slice(0, MAX_IMAGES));
+            addAttachments(chosen);
             e.target.value = '';
           }}
         />
-        <button type="button" className="ws-icon" aria-label="이미지 첨부" onClick={() => fileRef.current?.click()} disabled={images.length >= MAX_IMAGES}>
+        <button type="button" className="ws-icon ws-attach" aria-label={documentSupport ? '파일 첨부' : '이미지 첨부'} title={documentSupport ? 'PowerPoint, Excel, PDF, 문서, 이미지 첨부' : '이미지 첨부'} onClick={() => fileRef.current?.click()}>
           <PlusIcon width={18} height={18} aria-hidden="true" />
+          <span>첨부</span>
         </button>
         <span
           className={`ws-perm${writable ? ' on' : ''}`}
@@ -312,7 +354,7 @@ export function Chat({ id }: { id?: string }) {
             <StopIcon width={14} height={14} aria-hidden="true" />
           </button>
         ) : (
-          <button type="button" className="ws-send" aria-label="보내기" onClick={sendMessage} disabled={!seat || !text.trim() || busy}>
+          <button type="button" className="ws-send" aria-label="보내기" onClick={sendMessage} disabled={!seat || !canSend || busy}>
             <ArrowUpIcon width={16} height={16} aria-hidden="true" />
           </button>
         )}
@@ -521,6 +563,12 @@ function Message({ message: m, chatId }: { message: ChatMessage; chatId: string 
   if (m.role === 'user') {
     return (
       <VStack gap={2} hAlign="end">
+        {m.documents?.map((file, i) => (
+          <span className="ws-doc" key={`${file.name}-${i}`}>
+            <DocumentTextIcon width={16} height={16} aria-hidden="true" />
+            <span title={file.name}>{file.name}{file.truncated ? ' · 일부 내용' : ''}</span>
+          </span>
+        ))}
         {m.images && m.images.length > 0 && (
           <HStack gap={2} wrap="wrap" justify="end">
             {m.images.map((img) => (

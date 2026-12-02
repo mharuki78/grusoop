@@ -39,7 +39,7 @@ app.put('/api/agents/:id/allow', wrap(async (req, res) => {
 app.get('/api/usage', wrap(async (_req, res) => res.json(usageSummary())));
 
 // 앱 설정 (처음 실행 안내, 메인 AI, CLI 채팅 작업 폴더 위치). workspaceDefault는 바꾸지 않았을 때의 위치
-const withDefaults = (s) => ({ ...s, workspaceDefault: WORKSPACE_DEFAULT });
+const withDefaults = (s) => ({ ...s, workspaceDefault: WORKSPACE_DEFAULT, chatDocumentAttachments: true });
 app.get('/api/settings', wrap(async (_req, res) => res.json(withDefaults(await getSettings()))));
 app.put('/api/settings', wrap(async (req, res) => {
   const { onboarded, mainAgent, workspaceRoot, agentView, agentViews, terminalIdleMinutes, seenWhatsNew } = req.body ?? {};

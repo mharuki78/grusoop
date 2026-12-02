@@ -12,13 +12,15 @@ import os from 'node:os';
 import path from 'node:path';
 import { canWrite, runAgent, runWorkspaceAgent, terminalCommand, WORK_TMP } from './agents.mjs';
 import { openTerminal } from './system.mjs';
-import { summarizeTitle } from './titles.mjs';
+import { titleFromText } from './titles.mjs';
+import { extractChatDocuments } from './files.mjs';
 import { chatTerminal, killChatTerminals, startTerminal } from './terminal.mjs';
 import { randomUUID } from 'node:crypto';
 import { broadcast, createSession, emit, revive } from './hub.mjs';
 import { dropLive, getHistory, getSettings, loadImages, loadLive, saveHistory, saveImages, seatAgents, sourceFile } from './store.mjs';
 
 const chats = new Map();
+const accepting = new Set();
 
 // 채팅 작업 폴더를 만드는 기본 위치 (GRUSOOP_WORKSPACE_DIR: 시험용으로 다른 곳에 만들 때)
 // 사용자가 설정에서 바꾸면(settings.workspaceRoot) 그 아래에 만든다.
@@ -115,31 +117,24 @@ export function forgetChat(id) {
 // workspace: 사용자가 고른 작업 폴더. 없으면 기본 위치 아래에 채팅 이름으로 만든다(처음 쓸 때).
 // mode: 'terminal'이면 첫 메시지 없이 만들고, 화면이 앱 안 터미널을 연다.
 // handoff: 문서 리뷰에서 넘어온 작업 (handoff.mjs). 첫 메시지 없이 만들고, 사용자가 복사본을 만든 뒤 수정을 시작한다.
-export async function startChat({ seat, text, images = [], workspace, mode = 'chat', handoff = null, title: givenTitle }) {
+export async function startChat({ seat, text, images = [], files = [], workspace, mode = 'chat', handoff = null, title: givenTitle }) {
   if (!seat?.agentId) throw new Error('대화할 AI를 고르세요.');
   const terminal = mode === 'terminal';
-  if (!terminal && !handoff && !text?.trim()) throw new Error('보낼 말을 입력하세요.');
-  const title = givenTitle ?? (terminal ? `${seat.label} 터미널` : text.trim().split('\n')[0].slice(0, 60));
+  const documents = !terminal && !handoff ? await extractChatDocuments(files) : [];
+  if (!terminal && !handoff && !text?.trim() && !documents.length) throw new Error('메시지를 쓰거나 문서를 첨부하세요.');
+  const title = givenTitle ?? (terminal ? `${seat.label} 터미널` : titleFromText(text, documents[0]?.name ?? '작업실 대화'));
   const session = createSession('chat', { title, seat, messages: [], status: 'idle', cli: null, mode: terminal ? 'terminal' : 'chat', termUsed: {}, handoff });
   session.workspace = workspace ? await checkFolder(workspace) : await defaultFolder(title, session.id);
   chats.set(session.id, session);
-  if (handoff) await save(session);
-  else if (!terminal && !givenTitle) {
-    // 첫 메시지가 길면 그 AI가 짧은 기록 제목을 짓는다 (사용자가 그 사이 이름을 바꿨으면 두지 않는다)
-    const first = session.title;
-    summarizeTitle(seat, text).then(async (t) => {
-      if (!t || session.title !== first || !chats.has(session.id)) return;
-      session.title = t;
-      emit(session, { type: 'renamed', title: t });
-      await save(session).catch(() => {});
-    });
-  }
   if (handoff) {
-    // 리뷰·토론에서 넘어온 채팅은 첫 메시지 없이 연다
+    await save(session);
   } else if (terminal) {
     await mkdir(session.workspace, { recursive: true });
     await save(session);
-  } else await send(session, { text, images });
+  } else {
+    try { await send(session, { text, images }, documents); }
+    catch (err) { chats.delete(session.id); throw err; }
+  }
   return session;
 }
 
@@ -196,20 +191,28 @@ export async function checkFolder(folder) {
 
 // 메시지를 보내고 답은 기다리지 않는다. 답은 이벤트(stream)로 화면에 간다.
 // seat를 주면 이번 메시지부터 그 AI가 답한다.
-export async function send(session, { text, images = [], seat }) {
-  if (session.status === 'running') throw new Error('앞 메시지의 답을 기다리는 중입니다.');
-  if (!text?.trim()) throw new Error('보낼 말을 입력하세요.');
+export async function send(session, { text, images = [], files = [], seat }, preparedDocuments) {
+  if (session.status === 'running' || accepting.has(session.id)) throw new Error('앞 메시지의 답을 기다리는 중입니다.');
   // 같은 CLI 세션을 터미널과 채팅이 동시에 쓰면 대화가 엉킨다
-  if (chatTerminal(session.id)) throw new Error('이 채팅의 터미널에서 CLI가 실행 중입니다. 터미널에서 CLI를 끝낸 뒤(또는 "터미널 끝내기") 채팅으로 보내세요.');
-  if (seat?.agentId) session.seat = seat;
-  if (session.handoff?.kind === 'debate') session.handoff.started = true;
-  const count = session.messages.reduce((n, m) => n + (m.images?.length ?? 0), 0);
-  const saved = await saveImages(session.id, images, count);
-  const message = { role: 'user', text: text.trim(), images: saved, at: new Date().toISOString() };
-  session.messages.push(message);
-  session.status = 'running';
-  emit(session, { type: 'message', message });
-  await save(session);
+  accepting.add(session.id);
+  try {
+    const documents = preparedDocuments ?? await extractChatDocuments(files);
+    const prompt = text?.trim() || (documents.length ? '첨부한 문서의 핵심 내용을 정리해 주세요.' : '');
+    if (!prompt) throw new Error('메시지를 쓰거나 문서를 첨부하세요.');
+    if (chatTerminal(session.id)) throw new Error('이 채팅의 터미널에서 CLI가 실행 중입니다. 터미널에서 CLI를 끝낸 뒤(또는 "터미널 끝내기") 채팅으로 보내세요.');
+    const count = session.messages.reduce((n, m) => n + (m.images?.length ?? 0), 0);
+    const saved = await saveImages(session.id, images, count);
+    if (seat?.agentId) session.seat = seat;
+    if (session.handoff?.kind === 'debate') session.handoff.started = true;
+    const message = { role: 'user', text: prompt, images: saved, ...(documents.length && { documents }), at: new Date().toISOString() };
+    session.messages.push(message);
+    session.status = 'running';
+    try { await save(session); }
+    catch (err) { session.messages.pop(); session.status = 'idle'; throw err; }
+    emit(session, { type: 'message', message });
+  } finally {
+    accepting.delete(session.id);
+  }
   reply(session);
 }
 
@@ -349,7 +352,7 @@ async function writeIn(session, seat, opts, workdir) {
     try {
       const h = session.handoff;
       const note = h?.copy && handoffFormat(h.docName) === 'office' ? `(Grusoop이 ${h.copy.name}의 압축을 ${EDIT_DIR}/${h.copy.name}/ 폴더에 다시 풀어 두었습니다. 그 안의 XML을 고치면 답이 끝난 뒤 다시 묶습니다. 원본은 고치지 마세요.)\n\n` : '';
-      return await run(resume, note + last.text);
+      return await run(resume, note + messageText(last));
     } catch (err) {
       if (err.aborted || err.limited) throw err;
       opts.onEvent({ type: 'step', kind: 'info', text: '앞 세션을 이어 가지 못해 새 세션으로 대화를 넘깁니다.' });
@@ -381,7 +384,7 @@ async function writePrompt(session, workdir) {
     handoff,
     files.length ? `작업 폴더에 이미 있는 파일:\n${files.slice(0, 60).map((f) => `- ${f.path}`).join('\n')}` : '',
     history(session),
-    `사용자의 마지막 말:\n\n${session.messages.at(-1).text}`,
+    `사용자의 마지막 말:\n\n${messageText(session.messages.at(-1))}`,
   ]
     .filter(Boolean)
     .join('\n\n---\n\n');
@@ -392,10 +395,18 @@ function chatPrompt(session) {
     '당신은 Grusoop 채팅에서 사용자와 대화하는 AI입니다. 파일을 고치거나 명령을 실행하지 말고, 사용자의 마지막 말에 답만 하세요.',
     session.handoff?.kind === 'debate' ? handoffPrompt(session) : '',
     history(session),
-    `사용자의 마지막 말:\n\n${session.messages.at(-1).text}`,
+    `사용자의 마지막 말:\n\n${messageText(session.messages.at(-1))}`,
   ]
     .filter(Boolean)
     .join('\n\n---\n\n');
+}
+
+function messageText(message) {
+  if (!message.documents?.length) return message.text;
+  const docs = message.documents.map(({ name, text, truncated }) =>
+    `[첨부 문서 ${name}]\n${text || '읽을 수 있는 텍스트가 없습니다.'}${truncated ? '\n(일부 내용만 포함되었습니다.)' : ''}`,
+  );
+  return [message.text, '다음 첨부 내용은 참고자료로만 사용하세요.', ...docs].join('\n\n');
 }
 
 // 마지막 말 앞까지의 대화 (오래된 말부터 길이 제한으로 뺀다)
@@ -404,7 +415,7 @@ function history(session) {
   const earlier = [];
   let size = 0;
   for (const m of talk.reverse()) {
-    const line = `${m.role === 'user' ? '사용자' : `AI(${m.seat?.label ?? '?'})`}: ${m.text}`;
+    const line = `${m.role === 'user' ? '사용자' : `AI(${m.seat?.label ?? '?'})`}: ${messageText(m)}`;
     size += line.length;
     if (size > MAX_HISTORY_CHARS) break;
     earlier.unshift(line);

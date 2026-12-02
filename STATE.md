@@ -2,7 +2,7 @@
 
 - Updated: 2026-12-02 (Asia/Seoul)
 - Author: Codex
-- Active work: public website references and Gemini CLI display updated for Windows desktop 1.0.1 and the hosted web client. Actual AI/account verification awaits user approval.
+- Active work: desktop 1.0.2 and hosted workroom improvements. The local default work root is D:/debate. Actual AI and account billing have not been checked.
 
 ## User decisions
 
@@ -60,3 +60,11 @@ New-session automatic loading: unverified.
 - Settings place the legacy Gemini CLI under a collapsed disclosure. An unready Gemini CLI is not offered as the main agent. Established working Gemini CLI selections and Antigravity remain available.
 - Eleven automated tests and the production web build passed. Chrome with synthetic data verified editable reference submission, link-only fallback and narrow-screen layout, plus failed and working legacy Gemini states. A live public site returned text and a live Smart Store request returned a link only.
 - Evidence: logs/2026-12-02-public-references.md.
+
+## Latest: workroom, history, usage, and integrations
+
+- New history titles come from the first useful input line or the document name. Legacy code-fence-only titles are repaired for display from the existing record. Automatic AI title calls have been removed.
+- The workroom accepts PPTX, XLSX and other supported documents in the chat composer. It sends readable text and cell values as reference context. The Windows desktop settings API saved D:/debate as the base folder for new work.
+- Usage attributes new attempts to work or connection tests. Older counters lack a source, so the UI shows them as legacy records. The selected period applies to failures and call totals. The Claude API estimate is available under a disclosure.
+- Notion shows the connection and page-sharing steps. Atlassian settings are collapsed by default until configured.
+- Evidence: logs/2026-12-02-workroom.md.

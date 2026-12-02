@@ -4,6 +4,7 @@ import { readFileSync, rmSync } from 'node:fs';
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { restoreHistoryTitle } from './titles.mjs';
 
 // GRUSOOP_DATA_DIR: 시험용으로 다른 폴더에 저장할 때 (기본은 ~/.ai-council)
 export const ROOT = process.env.GRUSOOP_DATA_DIR ?? path.join(os.homedir(), '.ai-council');
@@ -184,11 +185,11 @@ export async function listHistory() {
     files
       .filter((f) => f.endsWith('.json'))
       .map(async (f) => {
-        const r = JSON.parse(await readFile(path.join(HISTORY, f), 'utf8'));
-        return { id: r.id, kind: r.kind, createdAt: r.createdAt, title: r.title, meta: r.meta, agents: seatAgents(r.data) };
+        const r = await getHistory(f.slice(0, -5));
+        return r && { id: r.id, kind: r.kind, createdAt: r.createdAt, title: r.title, meta: r.meta, agents: seatAgents(r.data) };
       }),
   );
-  return records.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return records.filter(Boolean).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
 // 기록에 참여한 AI (토론 참가자, 리뷰어, 문서를 고친 AI, 채팅에서 답한 AI). 같은 AI는 한 번만.
@@ -228,7 +229,9 @@ export async function deleteHistory(id) {
 export async function getHistory(id) {
   if (!/^[\w-]+$/.test(id)) return null;
   try {
-    return JSON.parse(await readFile(path.join(HISTORY, `${id}.json`), 'utf8'));
+    const record = JSON.parse(await readFile(path.join(HISTORY, `${id}.json`), 'utf8'));
+    if (record?.id !== id || typeof record.createdAt !== 'string') return null;
+    return { ...record, title: restoreHistoryTitle(record) };
   } catch {
     return null;
   }

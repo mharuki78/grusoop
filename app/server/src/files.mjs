@@ -1,6 +1,7 @@
 // 업로드된 문서에서 텍스트를 꺼내고, 수정본을 DOCX로 만든다
 import { createRequire } from 'node:module';
 import JSZip from 'jszip';
+import { load } from 'cheerio';
 import mammoth from 'mammoth';
 import { Document, HeadingLevel, Packer, Paragraph, ShadingType, Table, TableCell, TableLayoutType, TableRow, TextRun, WidthType } from 'docx';
 
@@ -39,16 +40,21 @@ export async function extractText(name, buffer) {
     case 'xlsx': {
       const zip = await JSZip.loadAsync(buffer);
       const shared = zip.file('xl/sharedStrings.xml');
-      const strings = shared ? [...(await shared.async('string')).matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) => xmlText(m[1], 't')) : [];
+      const sharedXml = shared && load(await shared.async('string'), { xml: true });
+      const strings = sharedXml ? sharedXml('si').map((_, element) => sharedXml(element).find('t').text()).get() : [];
       const sheets = Object.keys(zip.files).filter((f) => /^xl\/worksheets\/sheet\d+\.xml$/.test(f)).sort(byNumber);
       const out = [];
       for (const [i, f] of sheets.entries()) {
-        const xml = await zip.file(f).async('string');
-        const rows = [...xml.matchAll(/<row[^>]*>([\s\S]*?)<\/row>/g)].map((row) =>
-          [...row[1].matchAll(/<c([^>]*)>(?:[\s\S]*?<v>([^<]*)<\/v>)?(?:[\s\S]*?<t[^>]*>([^<]*)<\/t>)?[\s\S]*?<\/c>/g)]
-            .map(([, attrs, v, t]) => (/t="s"/.test(attrs) ? strings[Number(v)] ?? '' : t ?? v ?? ''))
-            .join(' | '),
-        );
+        const $ = load(await zip.file(f).async('string'), { xml: true });
+        const rows = $('sheetData > row').map((_, row) => $(row).children('c').map((__, element) => {
+          const cell = $(element);
+          const type = cell.attr('t');
+          const value = cell.children('v').text();
+          if (type === 's') return value === '' ? '' : strings[Number(value)] ?? '';
+          if (type === 'inlineStr') return cell.find('is t').text();
+          if (type === 'b') return value === '1' ? 'TRUE' : value === '0' ? 'FALSE' : '';
+          return value;
+        }).get().join(' | ')).get();
         out.push(`## 시트 ${i + 1}\n${rows.join('\n')}`);
       }
       return out.join('\n\n');
@@ -64,6 +70,27 @@ export async function extractText(name, buffer) {
     default:
       throw new Error(`지원하지 않는 형식입니다: .${ext}`);
   }
+}
+
+export async function extractChatDocuments(files = []) {
+  if (!Array.isArray(files) || files.length > 4) throw new Error('문서는 한 번에 4개까지 첨부할 수 있습니다.');
+  let remaining = 40000;
+  const documents = [];
+  for (const file of files) {
+    const name = String(file?.name ?? '').replace(/[\\/]/g, '_').trim().slice(0, 240);
+    if (!/\.(docx|pdf|pptx|xlsx|hwpx|md|txt)$/i.test(name)) {
+      throw new Error('지원 형식을 확인하세요. PowerPoint는 .pptx, Excel은 .xlsx 파일을 선택하세요.');
+    }
+    if (typeof file.base64 !== 'string' || !file.base64 || file.base64.length > Math.ceil(10 * 1024 * 1024 / 3) * 4) {
+      throw new Error(`${name} 파일을 읽을 수 없습니다. 문서는 파일당 10MB까지 첨부할 수 있습니다.`);
+    }
+    const source = Buffer.from(file.base64, 'base64');
+    const raw = (await extractText(name, source).catch(() => { throw new Error(`${name} 파일을 열지 못했습니다. 손상되었거나 암호가 걸려 있는지 확인하세요.`); })).trim();
+    const text = raw.slice(0, Math.min(remaining, 16000));
+    remaining -= text.length;
+    documents.push({ name, text, truncated: raw.length > text.length });
+  }
+  return documents;
 }
 
 // 마크다운의 제목·목록·문단을 Word 문서로 옮긴다

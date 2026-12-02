@@ -1,32 +1,25 @@
-// 기록 제목 요약: 긴 첫 메시지·토론 주제를 기록 목록에 보일 짧은 제목으로 줄인다.
-// 시작한 AI가 짓되, Claude는 가장 가벼운 Haiku로 짓는다. 실패하면 원래 제목(앞부분)을 그대로 둔다.
-import { runAgent } from './agents.mjs';
-
-const MAX = 30;
-
-export function needsTitle(text) {
-  return String(text ?? '').trim().length > 22;
+// 기록 제목은 사용자 입력에서 만들어 별도 AI 호출 없이 바로 표시한다.
+export function titleFromText(text, fallback) {
+  for (const line of String(text ?? '').split('\n')) {
+    const title = line.trim()
+      .replace(/^(?:#{1,6}|>|[-*]+)\s+/, '')
+      .replace(/^제목\s*[:：]\s*/, '')
+      .replace(/^[`*"“”]+|[`*"“”]+$/g, '').trim();
+    if (!/^(?:```|~~~)/.test(line.trim()) && /[\p{L}\p{N}]/u.test(title)) {
+      const chars = [...title];
+      return chars.length > 60 ? `${chars.slice(0, 59).join('')}…` : title;
+    }
+  }
+  return fallback;
 }
 
-export async function summarizeTitle(seat, text) {
-  if (!seat?.agentId || !needsTitle(text)) return null;
-  const model = seat.agentId === 'claude' ? 'haiku' : seat.model;
-  const prompt = [
-    '아래 내용을 기록 목록에 보여 줄 짧은 제목으로 줄이세요.',
-    '- 한국어로, 공백 포함 20자 안팎, 명사형으로 끝내세요. 예: "구독 요금제 도입 검토", "환불 정책 초안 작성"',
-    '- 제목 한 줄만 쓰세요. 따옴표, 마침표, 머리말, 설명은 쓰지 마세요.',
-    '- 도구나 명령어를 쓰지 말고 아래 글만 보고 답하세요.',
-    `\n[내용]\n${String(text).slice(0, 4000)}`,
-  ].join('\n');
-  try {
-    const raw = await runAgent(seat.agentId, model, prompt);
-    const line = String(raw ?? '')
-      .split('\n')
-      .map((l) => l.trim())
-      .find(Boolean);
-    const title = line?.replace(/^(제목\s*[:：]\s*)/, '').replace(/^["'“”‘’「」『』]+|["'“”‘’「」『』.。]+$/g, '').trim();
-    return title && title.length <= MAX * 2 ? title.slice(0, MAX) : null;
-  } catch {
-    return null;
+export function restoreHistoryTitle(record) {
+  if (titleFromText(record.title)) return record.title;
+  const data = record.data ?? {};
+  if (record.kind === 'chat') {
+    const firstMessage = data.messages?.find((message) => message?.role === 'user');
+    return titleFromText(firstMessage?.text, firstMessage?.documents?.[0]?.name ?? '작업실 대화');
   }
+  if (record.kind === 'review') return titleFromText(data.docName === '붙여넣은 문서' ? data.docText : data.docName, '문서 검토');
+  return titleFromText(data.topic, record.kind === 'ideation' ? '아이디어 발굴' : '토론');
 }
