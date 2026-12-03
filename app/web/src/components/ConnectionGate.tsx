@@ -67,11 +67,7 @@ export function ConnectionGate({ children }: { children: ReactNode }) {
         <section className="connection-intro" aria-labelledby="connection-title">
           <h1 id="connection-title">생각을 모으는 곳,<br />배곧회의실</h1>
           <p className="connection-lead">여러 AI와 함께 아이디어를 나누고<br className="connection-desktop-break" /> 토론의 결론을 정리하세요.</p>
-          <ul className="connection-capabilities">
-            <li>주제 하나로 시작하는 AI 토론</li>
-            <li>여러 관점으로 살펴보는 문서 리뷰</li>
-            <li>내 PC에서 이어가는 채팅과 터미널</li>
-          </ul>
+          <img className="connection-office-scene" src="/office/meeting.webp" alt="" width={1000} height={750} />
           <p className="connection-note">이 웹 화면은 PC의 AI CLI와 연결해 사용합니다.<br />휴대폰에서는 PC의 로컬 서버에 연결할 수 없습니다.</p>
         </section>
         <section className="connection-setup" aria-labelledby="setup-title">

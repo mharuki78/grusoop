@@ -19,6 +19,7 @@ import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/Segme
 import { ChatBubbleOvalLeftEllipsisIcon, CommandLineIcon } from '@heroicons/react/24/outline';
 import { useApp, usableAgents } from '../state';
 import { Shell } from '../components/Shell';
+import { AgentBuddy } from '../components/AgentBuddy';
 import { AgentIcon } from '../components/AgentIcon';
 import { AgentModelPicker, emptySeat, seatsReady } from '../components/SeatPicker';
 import { SummaryView, Transcript, type TurnError } from '../components/Views';
@@ -255,7 +256,7 @@ export function DebateRoom({ id }: { id: string }) {
   const [writers, setWriters] = useState<Seat[]>([]);
   const [drafts, setDrafts] = useState<DraftSet | null>(null);
   const [conclusions, setConclusions] = useState<Conclusion[]>([]);
-  const [speaking, setSpeaking] = useState<string | null>(null);
+  const [speakers, setSpeakers] = useState<string[]>([]);
   const [round, setRound] = useState(0);
   const [phase, setPhase] = useState<'running' | 'summarizing' | 'interrupted' | 'done' | 'missing'>('running');
   const [summary, setSummary] = useState<DebateSummary | null>(null);
@@ -303,7 +304,7 @@ export function DebateRoom({ id }: { id: string }) {
           setRound(e.round);
           break;
         case 'turn-start':
-          setSpeaking(e.participant);
+          setSpeakers((keys) => keys.includes(e.participant) ? keys : [...keys, e.participant]);
           setModerating(null);
           break;
         case 'moderating':
@@ -334,7 +335,7 @@ export function DebateRoom({ id }: { id: string }) {
         case 'turn':
           seen.turns = [...seen.turns, { round: e.round, speaker: e.participant, text: e.text, summary: e.summary, reply: e.reply }];
           setTranscript(seen.turns);
-          setSpeaking(null);
+          setSpeakers((keys) => keys.filter((key) => key !== e.participant));
           break;
         case 'user':
           seen.turns = [...seen.turns, { round: e.round, speaker: 'user', text: e.text, to: e.to ?? undefined, continuation: e.continuation }];
@@ -356,12 +357,12 @@ export function DebateRoom({ id }: { id: string }) {
           break;
         case 'turn-error':
           setErrors((x) => [...x, e]);
-          setSpeaking(null);
+          setSpeakers((keys) => keys.filter((key) => key !== e.participant));
           setModerating(null);
           break;
         case 'summary-start':
           setPhase('summarizing');
-          setSpeaking(null);
+          setSpeakers([]);
           break;
         case 'summary':
           setSummary(e.summary);
@@ -372,7 +373,7 @@ export function DebateRoom({ id }: { id: string }) {
           break;
         case 'interrupted':
           setPhase('interrupted');
-          setSpeaking(null);
+          setSpeakers([]);
           break;
         case 'resumed':
           // 멈추기 전에 실패한 발언은 이어서 진행할 때 다시 시도한다
@@ -463,6 +464,7 @@ export function DebateRoom({ id }: { id: string }) {
 
   const done = phase === 'done';
   const interrupted = phase === 'interrupted';
+  const moderatorWorking = phase === 'summarizing' || (phase === 'running' && moderating !== null);
 
   async function resume(finish: boolean) {
     setResuming(true);
@@ -511,6 +513,29 @@ export function DebateRoom({ id }: { id: string }) {
           <Text as="h1" type="display-3" weight="bold">
             {base.topic}
           </Text>
+          <ul className="office-table" aria-label="회의 테이블">
+            {base.participants.filter((participant) => !participant.left).map((participant) => {
+              const active = phase === 'running' && Boolean(participant.key && speakers.includes(participant.key));
+              return (
+                <li key={participant.key} className="office-chair" data-active={active}>
+                  <AgentBuddy agentId={participant.agentId} size="meeting" active={active} motion={active} />
+                  <span className="office-chair-info">
+                    <strong>{participant.label}</strong>
+                    <span>{active ? '발언을 쓰는 중' : done ? '참여 완료' : interrupted ? '진행 멈춤' : '차례 대기 중'}</span>
+                  </span>
+                </li>
+              );
+            })}
+            {base.moderator && (
+              <li className="office-chair" data-active={moderatorWorking}>
+                <AgentBuddy agentId={base.moderator.agentId} size="meeting" active={moderatorWorking} motion={moderatorWorking} />
+                <span className="office-chair-info">
+                  <strong>{base.moderator.label}</strong>
+                  <span>{phase === 'summarizing' ? '사회자 · 결론 작성 중' : phase === 'running' && moderating !== null ? '사회자 · 다음 라운드 준비 중' : '사회자'}</span>
+                </span>
+              </li>
+            )}
+          </ul>
           {interrupted && (
             <Banner
               status="warning"
@@ -635,7 +660,7 @@ export function DebateRoom({ id }: { id: string }) {
           <Transcript
             participants={base.participants}
             transcript={transcript}
-            speaking={speaking}
+            speaking={speakers[speakers.length - 1] ?? null}
             errors={errors}
             moderating={moderating}
             errorAction={(e) =>
@@ -656,8 +681,8 @@ export function DebateRoom({ id }: { id: string }) {
           {!done && (
             <>
               <Divider />
-              <HStack gap={2} align="end">
-                <div style={{ flex: '0 0 200px' }}>
+              <HStack gap={2} align="end" className="office-conversation-form">
+                <div>
                   <Selector
                     label="받는 사람"
                     value={sayTo}
@@ -702,7 +727,7 @@ export function DebateRoom({ id }: { id: string }) {
                       {p.left ? ' · 빠짐' : ''}
                     </Text>
                   </VStack>
-                  {speaking === p.key && <Spinner size="sm" label="작성 중" />}
+                  {p.key && speakers.includes(p.key) && <span className="office-seat-spinner"><Spinner size="sm" /><span className="sr-only">작성 중</span></span>}
                 </HStack>
               ))}
             </VStack>

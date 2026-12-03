@@ -1,7 +1,7 @@
 {
   "name": "baegot-meeting-room",
   "productName": "배곧회의실",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "여러 AI가 함께 토론하고 문서를 리뷰하는 데스크톱 앱",
   "author": "Grusoop",
   "private": true,

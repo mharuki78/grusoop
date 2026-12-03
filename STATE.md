@@ -68,3 +68,10 @@ New-session automatic loading: unverified.
 - Usage attributes new attempts to work or connection tests. Older counters lack a source, so the UI shows them as legacy records. The selected period applies to failures and call totals. The Claude API estimate is available under a disclosure.
 - Notion shows the connection and page-sharing steps. Atlassian settings are collapsed by default until configured.
 - Evidence: logs/2026-12-02-workroom.md.
+
+## Latest: pastel office
+
+- Windows 1.0.3 and the web client use an illustrated office home, a pastel shell, interactive agent desks, and activity indicators on the meeting table and in the workroom.
+- The generated meeting scene and agent sprite sheet are optimized transparent WebP assets. Reduced-motion settings are honored.
+- Fifteen automated tests and the production build passed. Synthetic Chrome checks covered desktop and mobile layouts, agent selection, parallel speaking states, and reduced motion.
+- Evidence: logs/2026-12-03-pastel-office.md.

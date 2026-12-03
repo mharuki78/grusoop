@@ -10,6 +10,7 @@ export function Shell({
   actions,
   wide = false,
   bare = false,
+  className = '',
   children,
 }: {
   title: string;
@@ -17,6 +18,7 @@ export function Shell({
   actions?: ReactNode;
   wide?: boolean;
   bare?: boolean; // 위 막대와 흰 패널 없이 화면 전체를 쓴다 (작업실)
+  className?: string;
   children: ReactNode;
 }) {
   if (bare) {
@@ -28,7 +30,7 @@ export function Shell({
     );
   }
   return (
-    <div className="shell">
+    <div className={`shell ${className}`.trim()}>
       <Sidebar />
       <div className="main">
         <header className="topbar">

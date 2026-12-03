@@ -32,7 +32,7 @@ export function useApp() {
 }
 
 function parseHash() {
-  return window.location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
+  return window.location.hash.replace(/^#\/?/, '').split('?', 1)[0].split('/').filter(Boolean);
 }
 
 export function AppProvider({ children }: { children: ReactNode }) {

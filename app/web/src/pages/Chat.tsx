@@ -47,6 +47,7 @@ import {
 import { useApp, usableAgents } from '../state';
 import { Shell } from '../components/Shell';
 import { AgentIcon } from '../components/AgentIcon';
+import { AgentBuddy } from '../components/AgentBuddy';
 import { AgentModelPicker } from '../components/SeatPicker';
 import { DOC_ACCEPT } from '../components/Attachments';
 import { WorkFolder } from '../components/WorkFolder';
@@ -161,7 +162,11 @@ export function Chat({ id }: { id?: string }) {
 
   // 새 채팅은 첫 AI(메인 AI)로 시작한다
   useEffect(() => {
-    if (!id && !seat && usable.length) setSeat({ agentId: usable[0].id, model: '', label: usable[0].name, persona: null });
+    if (!id && !seat && usable.length) {
+      const requested = new URLSearchParams(window.location.hash.split('?')[1]).get('agent');
+      const agent = usable.find(({ id: agentId }) => agentId === requested) ?? usable[0];
+      setSeat({ agentId: agent.id, model: '', label: agent.name, persona: null });
+    }
   }, [id, seat, usable.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const replying = Boolean(live);
@@ -381,6 +386,7 @@ export function Chat({ id }: { id?: string }) {
     <Shell title="작업실" bare>
       <div className="ws">
         <header className="ws-head">
+          {fresh && <span className="office-work-heading">작업실</span>}
           {seat && !fresh && <SeatPill seat={seat} onChange={setSeat} />}
           <div className="ws-tools">
             <div className="ws-toggle" role="group" aria-label="보기 방식">
@@ -423,6 +429,7 @@ export function Chat({ id }: { id?: string }) {
               </div>
             ) : fresh ? (
               <div className="ws-empty">
+                {seat && <div className="office-work-avatar"><AgentBuddy agentId={seat.agentId} size="work" /></div>}
                 {seat && <SeatPill seat={seat} onChange={setSeat} />}
                 <h1 className="ws-hello">{view === 'terminal' ? '터미널로 열기' : '무엇을 만들거나 고칠까요?'}</h1>
                 <p className="ws-sub">
@@ -629,7 +636,7 @@ function ReplyHeader({ seat, detail }: { seat?: Seat; detail?: string }) {
 function LiveReply({ live }: { live: CliLive }) {
   return (
     <HStack gap={3} align="start">
-      <AgentIcon id={live.seat.agentId} name={live.seat.label} size={28} />
+      <AgentBuddy agentId={live.seat.agentId} size="reply" active />
       <VStack gap={1} width="100%" style={{ minWidth: 0 }}>
         <ReplyHeader seat={live.seat} detail={live.text ? '답을 쓰는 중' : 'CLI 실행 중'} />
         <RunLog run={live} running />

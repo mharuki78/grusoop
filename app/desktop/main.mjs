@@ -97,7 +97,7 @@ function createWindow(restore = null) {
     minHeight: 640,
     title: '배곧회의실',
     icon: path.join(here, 'build', 'baegot-icon.png'),
-    backgroundColor: '#f5f5f5',
+    backgroundColor: '#f9f8fd',
     autoHideMenuBar: true,
     show: false,
     webPreferences: { preload: path.join(here, 'preload.cjs') },
